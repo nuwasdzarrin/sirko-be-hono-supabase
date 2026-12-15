@@ -11,6 +11,7 @@ import {
   checkoutStatus, combinedReport, copyProducts, needCopy, planCatalog, planTransfer, productLinks, REPORT_PRESETS, startCheckout, stockTransfer,
   type Checkout, type TransferPick,
 } from '../cloud/stores';
+import { QrImage } from '../ui/qr';
 import { fmtDateTime } from '../pos/receipt';
 
 /** Toko Saya (Paket Juragan) & Langganan — sama dengan layar Toko Saya / Paket Juragan aplikasi HP (pemilik). */
@@ -305,7 +306,9 @@ export function LanggananPage() {
               >
                 <p>Scan QRIS di bawah — total <b class="big-amt">{rp(c().amount)}</b> <span class="small mut">(termasuk kode unik {c().uniqueCode})</span> sudah terisi otomatis. Bayar sebelum {fmtDateTime(c().expiresAt)}.</p>
               </Show>
-              <Show when={c().qrisUrl ?? catalog()?.payment.qrisUrl}><img class="qris" src={(c().qrisUrl ?? catalog()?.payment.qrisUrl)!} alt="QRIS pembayaran Paket Juragan" /></Show>
+              <Show when={c().qrString} fallback={<Show when={c().qrisUrl ?? catalog()?.payment.qrisUrl}><img class="qris" src={(c().qrisUrl ?? catalog()?.payment.qrisUrl)!} alt="QRIS pembayaran Paket Juragan" /></Show>}>
+                <QrImage text={c().qrString} alt="QRIS pembayaran Paket Juragan" />
+              </Show>
               <Show when={c().payUrl}><p class="small"><a href={c().payUrl!} target="_blank" rel="noopener">Buka halaman bayar QRIS ↗</a></p></Show>
               <Show when={!c().autoConfirm && catalog()?.payment.accountNo}><p class="small">{catalog()!.payment.bankName} <b>{catalog()!.payment.accountNo}</b> a.n. {catalog()!.payment.accountName}</p></Show>
               <p class="small mut">{c().autoConfirm ? 'Status dicek otomatis tiap 10 detik — Paket Juragan aktif begitu pembayaran diterima.' : 'Status dicek otomatis tiap 10 detik. Paket aktif setelah pembayaran dikonfirmasi admin.'}</p>

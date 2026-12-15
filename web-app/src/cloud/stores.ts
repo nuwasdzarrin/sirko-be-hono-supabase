@@ -82,7 +82,7 @@ export async function stockTransfer(fromBusinessId: string, toBusinessId: string
 
 export interface PlanPrice { period: 'monthly' | 'yearly'; amount: number; maxStores: number }
 export interface Payment { qrisUrl: string | null; bankName: string | null; accountNo: string | null; accountName: string | null; note: string | null }
-export interface Checkout { id: string; period: 'monthly' | 'yearly'; amount: number; uniqueCode: number; expiresAt: number; qrisUrl: string | null; status: 'pending' | 'confirmed' | 'rejected' | 'expired'; note: string | null; plan: unknown; payUrl: string | null; autoConfirm: boolean }
+export interface Checkout { id: string; period: 'monthly' | 'yearly'; amount: number; uniqueCode: number; expiresAt: number; qrisUrl: string | null; status: 'pending' | 'confirmed' | 'rejected' | 'expired'; note: string | null; plan: unknown; payUrl: string | null; qrString: string | null; autoConfirm: boolean }
 
 const FALLBACK: PlanPrice[] = [{ period: 'monthly', amount: 49000, maxStores: 3 }, { period: 'yearly', amount: 499000, maxStores: 3 }];
 
@@ -110,6 +110,7 @@ const checkoutFromJson = (j: Record<string, unknown>, period?: Checkout['period'
   note: (j.note as string) ?? null,
   plan: j.plan ?? null,
   payUrl: (j.payUrl as string) || null,
+  qrString: (j.qrString as string) || null,
   autoConfirm: j.autoConfirm === true,
 });
 

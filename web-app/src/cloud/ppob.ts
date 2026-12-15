@@ -265,7 +265,7 @@ export interface Topup {
   status: string;
   adminNote: string | null;
   expiresAt: number;
-  instructions: { transferAmount: number; bankName: string | null; accountNo: string | null; accountName: string | null; qrisImageUrl: string | null; note: string | null; expiresAt: number; payUrl: string | null; autoConfirm: boolean } | null;
+  instructions: { transferAmount: number; bankName: string | null; accountNo: string | null; accountName: string | null; qrisImageUrl: string | null; note: string | null; expiresAt: number; payUrl: string | null; qrString: string | null; autoConfirm: boolean } | null;
 }
 
 const ledgerFromJson = (j: Record<string, unknown>): LedgerItem => ({ id: String(j.id), type: String(j.type ?? ''), amount: n(j.amount), balanceAfter: n(j.balanceAfter), note: (j.note as string) ?? null, businessName: (j.businessName as string) ?? null, createdAt: n(j.createdAt) });
@@ -284,7 +284,7 @@ const topupFromJson = (d: Record<string, unknown>): Topup => {
     adminNote: (t.adminNote as string) ?? null,
     expiresAt: n(t.expiresAt),
     instructions: ins
-      ? { transferAmount: n(ins.transferAmount), bankName: (ins.bankName as string) ?? null, accountNo: (ins.accountNo as string) ?? null, accountName: (ins.accountName as string) ?? null, qrisImageUrl: (ins.qrisImageUrl as string) ?? null, note: (ins.note as string) ?? null, expiresAt: n(ins.expiresAt), payUrl: (ins.payUrl as string) || null, autoConfirm: ins.autoConfirm === true }
+      ? { transferAmount: n(ins.transferAmount), bankName: (ins.bankName as string) ?? null, accountNo: (ins.accountNo as string) ?? null, accountName: (ins.accountName as string) ?? null, qrisImageUrl: (ins.qrisImageUrl as string) ?? null, note: (ins.note as string) ?? null, expiresAt: n(ins.expiresAt), payUrl: (ins.payUrl as string) || null, qrString: (ins.qrString as string) || null, autoConfirm: ins.autoConfirm === true }
       : null,
   };
 };

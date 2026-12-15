@@ -10,6 +10,7 @@ import {
 } from '../cloud/ppob';
 import { fmtDateTime } from '../pos/receipt';
 import { MoneyInput } from './ui';
+import { QrImage } from '../ui/qr';
 import { Icon } from '../ui/icon';
 
 /** Layar PPOB (seperti aplikasi): Poin Sirko (/ppob/poin) & Riwayat PPOB (/ppob/riwayat) terpisah.
@@ -222,7 +223,9 @@ function TopupCard(props: { t: Topup; onChange: (t: Topup) => void }) {
         >
           <p>Total bayar <b class="big-amt">{rp(props.t.transferAmount)}</b> <span class="small mut">(top-up {rp(props.t.amount)} + kode unik {props.t.uniqueCode})</span>. Bayar sebelum {fmtDateTime(props.t.expiresAt)}.</p>
         </Show>
-        <Show when={ins()?.qrisImageUrl}><img class="qris" src={ins()!.qrisImageUrl!} alt="QRIS pembayaran top-up" /></Show>
+        <Show when={ins()?.qrString} fallback={<Show when={ins()?.qrisImageUrl}><img class="qris" src={ins()!.qrisImageUrl!} alt="QRIS pembayaran top-up" /></Show>}>
+          <QrImage text={ins()!.qrString} alt="QRIS pembayaran top-up" />
+        </Show>
         <Show when={ins()?.payUrl}><p class="small"><a href={ins()!.payUrl!} target="_blank" rel="noopener">Buka halaman bayar QRIS ↗</a></p></Show>
         <Show when={auto()}><p class="small mut">Menunggu pembayaran… status dicek otomatis.</p></Show>
         <Show when={ins()?.accountNo}><p class="small">{ins()!.bankName} <b>{ins()!.accountNo}</b> a.n. {ins()!.accountName}</p></Show>
