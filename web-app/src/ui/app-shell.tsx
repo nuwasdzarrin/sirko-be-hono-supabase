@@ -4,6 +4,7 @@ import { Icon } from './icon';
 import { allowed, isActive, MORE, OWNER, pageTitle, TABS, type NavItem } from './nav';
 import { ppobStatus } from '../cloud/ppob';
 import { rp } from '../pos/calc';
+import { PlanBadge } from './plan-badge';
 import { activeStore, can, hasFeature, lockToUserPicker, online, sync, syncNow, user } from '../state';
 
 /**
@@ -166,6 +167,7 @@ export function DesktopSidebar(props: { onLogout: () => void }) {
       <div class="d-brand">
         <img src="/app/lockup.png" alt="Sirko" />
         <span>{activeStore()?.name}</span>
+        <PlanBadge href={isOwner() ? '/langganan' : undefined} />
       </div>
       <nav class="d-nav">
         <For each={TABS.filter(ok)}>{(i) => <DrawerLink item={i} path={path()} />}</For>

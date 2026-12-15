@@ -10,7 +10,7 @@ import {
 } from '../cloud/ppob';
 import { fmtDateTime } from '../pos/receipt';
 import { MoneyInput } from './ui';
-import { QrImage } from '../ui/qr';
+import { QrisPay } from '../ui/qris-pay';
 import { Icon } from '../ui/icon';
 
 /** Layar PPOB (seperti aplikasi): Poin Sirko (/ppob/poin) & Riwayat PPOB (/ppob/riwayat) terpisah.
@@ -218,18 +218,28 @@ function TopupCard(props: { t: Topup; onChange: (t: Topup) => void }) {
       <Show when={err()}><div class="alert err small">{err()}</div></Show>
       <Show when={props.t.status === 'pending'}>
         <Show
-          when={auto()}
-          fallback={<p>Transfer tepat <b class="big-amt">{rp(props.t.transferAmount || ins()?.transferAmount || props.t.amount)}</b> (termasuk kode unik {props.t.uniqueCode}) sebelum {fmtDateTime(props.t.expiresAt || ins()?.expiresAt || 0)}.</p>}
+          when={auto() && ins()?.qrString}
+          fallback={
+            <>
+              <p>Transfer tepat <b class="big-amt">{rp(props.t.transferAmount || ins()?.transferAmount || props.t.amount)}</b> (termasuk kode unik {props.t.uniqueCode}) sebelum {fmtDateTime(props.t.expiresAt || ins()?.expiresAt || 0)}.</p>
+              <Show when={ins()?.qrisImageUrl}><img class="qris" src={ins()!.qrisImageUrl!} alt="QRIS pembayaran top-up" /></Show>
+              <Show when={ins()?.accountNo}><p class="small">{ins()!.bankName} <b>{ins()!.accountNo}</b> a.n. {ins()!.accountName}</p></Show>
+              <Show when={ins()?.note}><p class="small mut">{ins()!.note}</p></Show>
+            </>
+          }
         >
-          <p>Total bayar <b class="big-amt">{rp(props.t.transferAmount)}</b> <span class="small mut">(top-up {rp(props.t.amount)} + kode unik {props.t.uniqueCode})</span>. Bayar sebelum {fmtDateTime(props.t.expiresAt)}.</p>
+          <QrisPay
+            qrString={ins()!.qrString!}
+            product={`Top-up Poin Sirko ${rp(props.t.amount)}`}
+            total={props.t.transferAmount}
+            uniqueCode={props.t.uniqueCode}
+            expiresAt={props.t.expiresAt}
+            payUrl={ins()!.payUrl}
+            outcome="Poin masuk otomatis ke saldo"
+            fileName={`qris-sirko-topup-${props.t.transferAmount}`}
+          />
+          <p class="small mut">Menunggu pembayaran… status dicek otomatis.</p>
         </Show>
-        <Show when={ins()?.qrString} fallback={<Show when={ins()?.qrisImageUrl}><img class="qris" src={ins()!.qrisImageUrl!} alt="QRIS pembayaran top-up" /></Show>}>
-          <QrImage text={ins()!.qrString} alt="QRIS pembayaran top-up" />
-        </Show>
-        <Show when={ins()?.payUrl}><p class="small"><a href={ins()!.payUrl!} target="_blank" rel="noopener">Buka halaman bayar QRIS ↗</a></p></Show>
-        <Show when={auto()}><p class="small mut">Menunggu pembayaran… status dicek otomatis.</p></Show>
-        <Show when={ins()?.accountNo}><p class="small">{ins()!.bankName} <b>{ins()!.accountNo}</b> a.n. {ins()!.accountName}</p></Show>
-        <Show when={ins()?.note}><p class="small mut">{ins()!.note}</p></Show>
         <div class="row-btns">
           <button class="btn sm" onClick={() => void act(() => getTopup(props.t.id))}>Cek status</button>
           <button class="btn sm bad" onClick={() => confirm('Batalkan permintaan top-up ini?') && void act(() => cancelTopup(props.t.id))}>Batalkan</button>

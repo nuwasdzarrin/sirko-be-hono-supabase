@@ -2,7 +2,8 @@ import { For, Show } from 'solid-js';
 import { A, useNavigate } from '@solidjs/router';
 import { Icon, type IconName } from '../ui/icon';
 import { allowed, MORE, OWNER } from '../ui/nav';
-import { can, hasFeature, lockToUserPicker, session, user } from '../state';
+import { activeStore, can, hasFeature, lockToUserPicker, session, user } from '../state';
+import { PlanBadge } from '../ui/plan-badge';
 import { confirmLogout } from './shell';
 
 /**
@@ -40,6 +41,10 @@ export function LainnyaPage() {
       <div class="m-card m-tile">
         <span class="m-avatar">{(u()?.name ?? '?').trim().charAt(0).toUpperCase()}</span>
         <span class="m-tile-text"><b>{u()?.name}</b><span>Masuk sebagai {owner() ? 'owner' : u()?.role}</span></span>
+      </div>
+      <div class="m-card m-store">
+        <span class="m-tile-text"><span class="small mut">Toko</span><b>{activeStore()?.name}</b></span>
+        <PlanBadge href={owner() ? '/langganan' : undefined} size="md" />
       </div>
       <For each={OWNER.filter((i) => allowed(i, can, owner()))}>
         {(i) => (

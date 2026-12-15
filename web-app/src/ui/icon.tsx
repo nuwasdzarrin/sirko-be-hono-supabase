@@ -76,6 +76,9 @@ import send from '@material-design-icons/svg/outlined/send.svg?raw';
 import photoCamera from '@material-design-icons/svg/outlined/photo_camera.svg?raw';
 import photoLibrary from '@material-design-icons/svg/outlined/photo_library.svg?raw';
 import cloud from '@material-design-icons/svg/outlined/cloud.svg?raw';
+import workspacePremiumFilled from '@material-design-icons/svg/filled/workspace_premium.svg?raw';
+import download from '@material-design-icons/svg/outlined/download.svg?raw';
+import infoIcon from '@material-design-icons/svg/outlined/info.svg?raw';
 
 const ICONS = {
   home, homeFilled, pointOfSale, pointOfSaleFilled, inventory2, inventory2Filled, barChart, barChartFilled,
@@ -86,6 +89,7 @@ const ICONS = {
   personAdd, remove, add, localOffer, discount, arrowBack, tableView, pictureAsPdf, check, sync, category,
   straighten, supportAgent, menu, menuOpen, qrCodeScanner, cameraSwitch, history, collapseRight,
   menuBook, addAPhoto, editNote, verified, inbox, checkCircle, cancel, hourglassTop, send, photoCamera, photoLibrary, cloud,
+  workspacePremiumFilled, download, info: infoIcon,
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -410,7 +410,7 @@
   }
   .d-brand { display: grid; gap: 6px; padding: 8px 16px 16px; }
   .d-brand img { height: 32px; width: auto; justify-self: start; }
-  .d-brand span { font: 500 14px/20px Roboto, sans-serif; letter-spacing: 0.1px; color: var(--m-on-surface-variant); }
+  .d-brand > span:not(.plan-badge) { font: 500 14px/20px Roboto, sans-serif; letter-spacing: 0.1px; color: var(--m-on-surface-variant); }
   .d-nav { display: grid; }
   .d-nav-item {
     display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 24px 0 16px; border: 0; border-radius: 28px;
@@ -668,3 +668,46 @@
 }
 
 .ppob-panel .alert { margin: 0; }
+
+/* ── Lencana paket (Gratis / Juragan) ───────────────────────────────────── */
+.plan-badge-link { text-decoration: none; justify-self: start; display: inline-flex; }
+.plan-badge {
+  display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; white-space: nowrap;
+  font: 600 11px/16px Roboto, sans-serif; letter-spacing: 0.4px; padding: 2px 10px; vertical-align: middle;
+}
+.plan-badge.md { font-size: 12px; line-height: 18px; padding: 4px 12px; }
+.plan-badge.free { background: var(--m-surface-container-high, #e7e8ee); color: var(--m-on-surface-variant, #44474e); }
+.plan-badge.juragan {
+  position: relative; overflow: hidden; color: #3b2600; letter-spacing: 1.6px; font-weight: 800;
+  background: linear-gradient(135deg, #8a6212 0%, #e9c46a 28%, #fff1b8 50%, #e2b54e 72%, #8a6212 100%);
+  box-shadow: 0 1px 2px rgba(90, 60, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.plan-badge.juragan .ic { color: #6b4700; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.5)); }
+.plan-badge.juragan::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-120%);
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.75) 50%, transparent 70%);
+  animation: plan-shine 4.5s ease-in-out infinite;
+}
+@keyframes plan-shine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .plan-badge.juragan::after { animation: none; display: none; } }
+.d-brand .plan-badge-link, .d-brand > .plan-badge { margin-top: 2px; }
+.d-brand > .plan-badge { justify-self: start; }
+.m-store { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+
+/* ── Pembayaran QRIS (top-up & Juragan) ─────────────────────────────────── */
+.qris-pay { display: grid; gap: 14px; margin: 6px 0 4px; }
+.qris-pay-qr { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.qris-pay-qr .qris { width: 240px; margin: 0; flex: 0 0 auto; }
+.qris-pay-meta { flex: 1 1 220px; min-width: 0; display: grid; gap: 0; }
+.qris-pay-meta b { overflow-wrap: anywhere; }
+.qris-pay-meta .row-btns { flex-wrap: wrap; gap: 8px; }
+.qris-pay-meta a.btn { text-decoration: none; }
+.qris-pay-howto ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 20px; }
+.alert.info { background: #e8f0fe; color: #174ea6; }
+.qris-pay-trust { display: flex; gap: 10px; align-items: flex-start; margin: 0 !important; font-size: 13px; line-height: 19px; }
+.qris-pay-trust .ic { flex: 0 0 auto; margin-top: 1px; }
+@media (max-width: 560px) {
+  .qris-pay-qr { flex-direction: column; align-items: stretch; }
+  .qris-pay-qr .qris { width: min(280px, 100%); align-self: center; }
+}
