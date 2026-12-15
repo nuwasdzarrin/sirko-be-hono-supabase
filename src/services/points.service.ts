@@ -5,6 +5,7 @@ import { nowMs } from '../lib/time.js';
 import { AppError, forbidden, notFound, validation } from '../lib/errors.js';
 import type { Role } from '../lib/permissions.js';
 import { notifyAdmin, tgEsc } from '../lib/notify.js';
+import * as qa from '../lib/qrisapp.js';
 
 const rupiah = (v: number) => 'Rp ' + new Intl.NumberFormat('id-ID').format(v);
 
@@ -257,6 +258,11 @@ export interface Topup {
   paidAt: number | null;
   expiresAt: number;
   createdAt: number;
+  /** Invoice QRISApp (null = top-up manual lama). */
+  qrisappInvoiceId: string | null;
+  qrImageUrl: string | null;
+  qrString: string | null;
+  payUrl: string | null;
 }
 
 function topupItem(r: Row): Topup {
@@ -276,6 +282,10 @@ function topupItem(r: Row): Topup {
     paidAt: r.paid_at == null ? null : n(r.paid_at),
     expiresAt: n(r.expires_at),
     createdAt: n(r.created_at),
+    qrisappInvoiceId: (r.qrisapp_invoice_id as string) ?? null,
+    qrImageUrl: (r.qr_image_url as string) ?? null,
+    qrString: (r.qr_string as string) ?? null,
+    payUrl: (r.pay_url as string) ?? null,
   };
 }
 
@@ -305,10 +315,34 @@ export interface TopupInstructions {
     qrisImageUrl: string | null;
     note: string;
     expiresAt: number;
+    /** QRISApp: halaman bayar & isi QR (null = mode manual). */
+    payUrl: string | null;
+    qrString: string | null;
+    /** true = lunas dideteksi otomatis (tanpa konfirmasi admin). */
+    autoConfirm: boolean;
   };
 }
 
+const QRISAPP_NOTE = 'Scan QRIS ini dengan m-banking / e-wallet apa pun — nominal sudah terisi otomatis. Poin masuk otomatis begitu pembayaran diterima.';
+
 function instructionsFor(t: Topup, cfg: PointsConfig): TopupInstructions {
+  if (t.qrisappInvoiceId) {
+    return {
+      topup: t,
+      instructions: {
+        transferAmount: t.transferAmount,
+        bankName: '',
+        accountNo: '',
+        accountName: '',
+        qrisImageUrl: t.qrImageUrl,
+        note: QRISAPP_NOTE,
+        expiresAt: t.expiresAt,
+        payUrl: t.payUrl,
+        qrString: t.qrString,
+        autoConfirm: true,
+      },
+    };
+  }
   return {
     topup: t,
     instructions: {
@@ -319,6 +353,9 @@ function instructionsFor(t: Topup, cfg: PointsConfig): TopupInstructions {
       qrisImageUrl: cfg.qrisImageUrl || null,
       note: cfg.note,
       expiresAt: t.expiresAt,
+      payUrl: null,
+      qrString: null,
+      autoConfirm: false,
     },
   };
 }
@@ -340,6 +377,8 @@ export async function createTopup(auth: { businessId: string; userId: string; ro
   if ((pending[0]?.c ?? 0) >= cfg.maxPendingTopups) {
     throw new AppError('CONFLICT', 'Masih ada top-up yang menunggu konfirmasi. Selesaikan atau batalkan dulu.');
   }
+
+  if (qa.qrisAppEnabled()) return createTopupViaQrisApp(auth, accountId, amount, cfg);
 
   const ts = nowMs();
   // Kode unik acak 1–999; nominal transfer harus unik di antara top-up pending.
@@ -389,6 +428,107 @@ export async function createTopup(auth: { businessId: string; userId: string; ro
   throw new AppError('CONFLICT', 'Gagal membuat kode unik, coba lagi sebentar.');
 }
 
+/** Top-up lewat invoice QRISApp: QR dinamis (nominal + kode unik dari QRISApp), lunas otomatis. */
+async function createTopupViaQrisApp(
+  auth: { businessId: string; userId: string },
+  accountId: string,
+  amount: number,
+  cfg: PointsConfig,
+): Promise<TopupInstructions> {
+  const id = uuid();
+  const biz = await sql<{ name: string }[]>`SELECT name FROM businesses WHERE id = ${auth.businessId}`;
+  let inv: qa.QrisInvoice;
+  try {
+    inv = await qa.createInvoice({
+      amount,
+      refId: `sirko-topup-${id}`,
+      description: `Top-up Poin Sirko ${rupiah(amount)} — ${biz[0]?.name ?? 'toko'}`,
+      expiryMinutes: cfg.expiryHours * 60,
+      callbackUrl: qa.callbackUrl(),
+      metadata: { kind: 'topup', id, businessId: auth.businessId },
+    });
+  } catch (e) {
+    console.error('[qrisapp] buat invoice top-up', (e as Error).message);
+    throw new AppError('CONFLICT', 'Pembayaran QRIS sedang tidak tersedia. Coba lagi beberapa saat lagi.');
+  }
+  const ts = nowMs();
+  const expires = Date.parse(inv.expires_at);
+  try {
+    await sql`
+      INSERT INTO point_topups ${sql({
+        id,
+        account_id: accountId,
+        business_id: auth.businessId,
+        amount,
+        unique_code: n(inv.unique_code),
+        transfer_amount: n(inv.total_amount),
+        status: 'pending',
+        requested_by: `app:${auth.userId}`,
+        expires_at: Number.isFinite(expires) ? expires : ts + cfg.expiryHours * 3_600_000,
+        created_at: ts,
+        updated_at: ts,
+        qrisapp_invoice_id: inv.id,
+        qr_string: inv.qr_string,
+        qr_image_url: inv.qr_image_url,
+        pay_url: inv.pay_url,
+      })}`;
+  } catch (e) {
+    await qa.cancelInvoiceQuietly(inv.id);
+    throw e;
+  }
+  return instructionsFor((await getTopup(id))!, cfg);
+}
+
+/**
+ * Terapkan status invoice QRISApp ke top-up-nya. `paid` → kredit Poin (idempoten) + kabari admin.
+ * Dipakai webhook, rekonsiliasi berkala, dan polling app. Mengembalikan true bila ada perubahan.
+ */
+export async function applyInvoiceToTopup(inv: qa.QrisInvoice): Promise<boolean> {
+  const rows = await sql<{ id: string }[]>`SELECT id FROM point_topups WHERE qrisapp_invoice_id = ${inv.id}`;
+  if (!rows[0]) return false;
+  const id = rows[0].id;
+  if (inv.status === 'paid') {
+    const t = (await getTopup(id))!;
+    if (n(inv.total_amount) !== t.transferAmount) {
+      console.error(`[qrisapp] nominal invoice ${inv.id} (${inv.total_amount}) ≠ top-up ${id} (${t.transferAmount}) — tidak dikredit`);
+      return false;
+    }
+    const r = await confirmTopup(id, 'qrisapp', { createdBy: 'system:qrisapp', note: inv.paid_late ? 'Dibayar setelah tagihan kedaluwarsa (QRISApp)' : null });
+    if (r.ok) {
+      void notifyAdmin({
+        text: `✅ <b>Top-up Poin lunas (QRISApp)</b>
+Toko: <b>${tgEsc(t.businessName ?? '—')}</b>${t.ownerEmail ? ` (${tgEsc(t.ownerEmail)})` : ''}
+Diterima: <b>${rupiah(t.transferAmount)}</b> — Poin sudah masuk otomatis.`,
+        linkPath: '/dashboard/points?tab=topups',
+        linkLabel: 'Buka di dashboard',
+      });
+    }
+    return r.ok;
+  }
+  if (inv.status === 'expired' || inv.status === 'cancelled') {
+    const st = inv.status;
+    const r = await sql`UPDATE point_topups SET status = ${st}, updated_at = ${nowMs()} WHERE id = ${id} AND status = 'pending' RETURNING id`;
+    return r.length > 0;
+  }
+  return false;
+}
+
+const lastSync = new Map<string, number>();
+
+/** Polling app: cek status invoice ke QRISApp (maks. sekali per 8 detik per top-up). */
+async function syncTopup(t: Topup): Promise<void> {
+  if (!t.qrisappInvoiceId || t.status !== 'pending' || !qa.qrisAppEnabled()) return;
+  const now = Date.now();
+  if (now - (lastSync.get(t.id) ?? 0) < 8_000) return;
+  lastSync.set(t.id, now);
+  if (lastSync.size > 2000) lastSync.clear();
+  try {
+    await applyInvoiceToTopup(await qa.getInvoice(t.qrisappInvoiceId));
+  } catch (e) {
+    console.error('[qrisapp] cek invoice top-up', t.id, (e as Error).message);
+  }
+}
+
 export async function getTopup(id: string): Promise<Topup | null> {
   if (!UUID_RE.test(id)) return null;
   const rows = await sql<Row[]>`${topupSelect()} WHERE t.id = ${id}`;
@@ -404,9 +544,14 @@ export async function listTopupsForAccount(accountId: string, limit = 30): Promi
 /** Detail satu top-up milik akun pemilik toko ini (+ instruksi bila masih menunggu) — untuk polling app. */
 export async function topupForBusiness(businessId: string, id: string): Promise<Topup & { instructions: TopupInstructions['instructions'] | null }> {
   const accountId = await requireOwnerAccount(businessId);
-  await expireStale();
-  const t = await getTopup(id);
+  let t = await getTopup(id);
   if (!t || t.accountId !== accountId) throw notFound('Top-up tidak ditemukan');
+  if (t.qrisappInvoiceId && t.status === 'pending') {
+    await syncTopup(t);
+    t = (await getTopup(id))!;
+  }
+  await expireStale();
+  t = (await getTopup(id))!;
   const cfg = await getConfig();
   return { ...t, instructions: t.status === 'pending' ? instructionsFor(t, cfg).instructions : null };
 }
@@ -417,7 +562,8 @@ export async function cancelTopup(businessId: string, id: string): Promise<Topup
   const t = await getTopup(id);
   if (!t || t.accountId !== accountId) throw notFound('Top-up tidak ditemukan');
   const ts = nowMs();
-  await sql`UPDATE point_topups SET status = 'cancelled', updated_at = ${ts} WHERE id = ${id} AND status = 'pending'`;
+  const r = await sql`UPDATE point_topups SET status = 'cancelled', updated_at = ${ts} WHERE id = ${id} AND status = 'pending' RETURNING id`;
+  if (r.length) await qa.cancelInvoiceQuietly(t.qrisappInvoiceId);
   return (await getTopup(id))!;
 }
 
@@ -451,14 +597,29 @@ export async function accountIdForBusiness(businessId: string): Promise<string> 
  * Idempoten: hanya top-up pending/expired yang diproses; ledger punya unique ref.
  */
 export async function adminConfirmTopup(id: string, admin: string, note?: string | null): Promise<{ ok: boolean; message: string }> {
+  const r = await confirmTopup(id, admin, { createdBy: `admin:${admin}`, note });
+  if (r.ok) {
+    const t = await getTopup(id);
+    await qa.markPaidQuietly(t?.qrisappInvoiceId); // samakan catatan QRISApp (dana masuk di luar deteksi otomatis)
+  }
+  return r;
+}
+
+async function confirmTopup(
+  id: string,
+  by: string,
+  opts: { createdBy: string; note?: string | null },
+): Promise<{ ok: boolean; message: string }> {
   const t = await getTopup(id);
   if (!t) return { ok: false, message: 'Top-up tidak ditemukan.' };
+  const note = opts.note;
   return sql.begin(async (tx) => {
     const ts = nowMs();
     const upd = await tx`
-      UPDATE point_topups SET status = 'paid', paid_at = ${ts}, confirmed_by = ${admin},
+      UPDATE point_topups SET status = 'paid', paid_at = ${ts}, confirmed_by = ${by},
         admin_note = coalesce(${note ?? null}, admin_note), updated_at = ${ts}
-      WHERE id = ${id} AND status IN ('pending', 'expired') RETURNING id`;
+      WHERE id = ${id} AND status IN ('pending', 'expired', 'cancelled') AND (status <> 'cancelled' OR qrisapp_invoice_id IS NOT NULL)
+      RETURNING id`;
     if (upd.length === 0) return { ok: false, message: `Top-up sudah berstatus "${t.status}" — tidak diproses ulang.` };
     const r = await applyLedger(tx, {
       accountId: t.accountId,
@@ -467,8 +628,8 @@ export async function adminConfirmTopup(id: string, admin: string, note?: string
       amount: t.transferAmount,
       refType: 'topup',
       refId: id,
-      note: `Top-up ${rupiah(t.transferAmount)} (kode unik ${t.uniqueCode})`,
-      createdBy: `admin:${admin}`,
+      note: `Top-up ${rupiah(t.transferAmount)} (kode unik ${t.uniqueCode})${t.qrisappInvoiceId ? ' via QRIS' : ''}`,
+      createdBy: opts.createdBy,
     });
     return { ok: true, message: `Top-up dikonfirmasi: +${rupiah(t.transferAmount).replace('Rp ', '')} Poin untuk ${t.businessName ?? 'toko'} (saldo ${rupiah(r.balanceAfter).replace('Rp ', '')}).` };
   });
@@ -476,9 +637,10 @@ export async function adminConfirmTopup(id: string, admin: string, note?: string
 
 export async function adminRejectTopup(id: string, admin: string, note: string | null): Promise<{ ok: boolean; message: string }> {
   const ts = nowMs();
-  const r = await sql`
+  const r = await sql<{ inv: string | null }[]>`
     UPDATE point_topups SET status = 'rejected', confirmed_by = ${admin}, admin_note = ${note}, updated_at = ${ts}
-    WHERE id = ${id} AND status IN ('pending', 'expired') RETURNING id`;
+    WHERE id = ${id} AND status IN ('pending', 'expired') RETURNING qrisapp_invoice_id AS inv`;
+  if (r[0]?.inv) await qa.cancelInvoiceQuietly(r[0].inv);
   return r.length
     ? { ok: true, message: 'Top-up ditolak.' }
     : { ok: false, message: 'Top-up tidak ditemukan atau sudah diproses.' };

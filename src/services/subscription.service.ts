@@ -5,6 +5,7 @@ import { nowMs } from '../lib/time.js';
 import { AppError, forbidden, notFound, validation } from '../lib/errors.js';
 import * as plans from './plan.service.js';
 import { notifyAdmin, tgEsc } from '../lib/notify.js';
+import * as qa from '../lib/qrisapp.js';
 import type { EffectivePlan, PlanPeriod } from './plan.service.js';
 
 /**
@@ -45,6 +46,11 @@ export interface Checkout {
   status: 'pending' | 'confirmed' | 'rejected' | 'expired';
   note: string | null;
   plan: EffectivePlan | null;
+  /** QRISApp: halaman bayar & isi QR (null = mode manual lama). */
+  payUrl: string | null;
+  qrString: string | null;
+  /** true = lunas dideteksi otomatis, paket langsung aktif. */
+  autoConfirm: boolean;
 }
 
 // ── Notifikasi admin ──────────────────────────────────────────────────────────
@@ -84,6 +90,18 @@ export async function prices(): Promise<PriceRow[]> {
   return rows.map((r) => ({ plan: r.plan, period: r.period, amount: Number(r.amount), maxStores: r.max_stores }));
 }
 
+/** Instruksi bayar untuk app. Mode QRISApp: QR per-invoice di checkout, tanpa rekening/QRIS statis. */
+export async function publicPaymentConfig(): Promise<PaymentConfig> {
+  if (!qa.qrisAppEnabled()) return paymentConfig();
+  return {
+    qrisUrl: null,
+    bankName: null,
+    accountNo: null,
+    accountName: null,
+    note: 'Bayar dengan scan QRIS (m-banking / e-wallet apa pun). Paket aktif otomatis begitu pembayaran diterima.',
+  };
+}
+
 export async function paymentConfig(): Promise<PaymentConfig> {
   const rows = await sql<{ value: Record<string, unknown> }[]>`SELECT value FROM app_config WHERE key = ${CONFIG_KEY}`;
   const v = rows[0]?.value ?? {};
@@ -112,7 +130,7 @@ export async function setPrice(period: PlanPeriod, amount: number, maxStores: nu
 /** GET /v1/plans — harga + instruksi bayar + paket akun saat ini. */
 export async function listPlans(auth: { userId: string; businessId: string | null }) {
   const accountId = await plans.accountIdOfUser(auth.userId);
-  const [p, payment, plan] = await Promise.all([prices(), paymentConfig(), plans.forBusiness(auth.businessId, accountId)]);
+  const [p, payment, plan] = await Promise.all([prices(), publicPaymentConfig(), plans.forBusiness(auth.businessId, accountId)]);
   return { prices: p, payment, plan };
 }
 
@@ -122,6 +140,8 @@ type PaymentRow = Record<string, unknown>;
 
 async function toCheckout(r: PaymentRow, qrisUrl?: string | null): Promise<Checkout> {
   const status = r.status as Checkout['status'];
+  const viaQris = Boolean(r.qrisapp_invoice_id);
+  if (viaQris) qrisUrl = (r.qr_image_url as string) ?? null;
   return {
     id: r.id as string,
     period: r.period as PlanPeriod,
@@ -132,6 +152,9 @@ async function toCheckout(r: PaymentRow, qrisUrl?: string | null): Promise<Check
     status,
     note: (r.note as string) ?? null,
     plan: status === 'confirmed' ? await plans.effective(r.account_id as string) : null,
+    payUrl: viaQris ? ((r.pay_url as string) ?? null) : null,
+    qrString: viaQris ? ((r.qr_string as string) ?? null) : null,
+    autoConfirm: viaQris,
   };
 }
 
@@ -163,6 +186,8 @@ export async function checkout(
   const price = (await prices()).find((p) => p.period === period);
   if (!price) throw planUnavailable();
   const payment = await paymentConfig();
+
+  if (qa.qrisAppEnabled()) return checkoutViaQrisApp(auth, accountId, period, price.amount);
 
   const now = nowMs();
   await expireStale(now);
@@ -204,10 +229,130 @@ export async function checkout(
   return toCheckout(row, payment.qrisUrl);
 }
 
+async function accountLabels(accountId: string, businessId: string | null) {
+  const [[biz], [acc]] = await Promise.all([
+    businessId ? sql<{ name: string }[]>`SELECT name FROM businesses WHERE id = ${businessId}` : Promise.resolve([] as { name: string }[]),
+    sql<{ label: string | null }[]>`SELECT coalesce(email::text, phone) AS label FROM accounts WHERE id = ${accountId}`,
+  ]);
+  return { businessName: biz?.name ?? null, accountLabel: acc?.label ?? null };
+}
+
+/** Checkout lewat invoice QRISApp: QR dinamis, paket aktif otomatis saat lunas. */
+async function checkoutViaQrisApp(
+  auth: { businessId: string | null },
+  accountId: string,
+  period: PlanPeriod,
+  baseAmount: number,
+): Promise<Checkout> {
+  const id = uuid();
+  const labels = await accountLabels(accountId, auth.businessId);
+  let inv: qa.QrisInvoice;
+  try {
+    inv = await qa.createInvoice({
+      amount: baseAmount,
+      refId: `sirko-juragan-${id}`,
+      description: `Sirko Paket Juragan ${period === 'yearly' ? 'Tahunan' : 'Bulanan'} — ${labels.businessName ?? labels.accountLabel ?? 'akun'}`,
+      expiryMinutes: CHECKOUT_TTL_MS / 60_000,
+      callbackUrl: qa.callbackUrl(),
+      metadata: { kind: 'juragan', id, period },
+    });
+  } catch (e) {
+    console.error('[qrisapp] buat invoice langganan', (e as Error).message);
+    throw planUnavailable();
+  }
+  const now = nowMs();
+  const expires = Date.parse(inv.expires_at);
+  let old: { inv: string | null }[] = [];
+  let row: PaymentRow;
+  try {
+    row = await sql.begin(async (tx) => {
+      old = await tx<{ inv: string | null }[]>`
+        UPDATE subscription_payments SET status = 'expired'
+        WHERE account_id = ${accountId} AND status = 'pending' RETURNING qrisapp_invoice_id AS inv`;
+      const [r] = await tx<PaymentRow[]>`
+        INSERT INTO subscription_payments
+          (id, account_id, business_id, plan, period, base_amount, unique_code, amount, status, expires_at, created_at,
+           qrisapp_invoice_id, qr_string, qr_image_url, pay_url)
+        VALUES (${id}, ${accountId}, ${auth.businessId}, 'juragan', ${period}, ${baseAmount}, ${Number(inv.unique_code)},
+                ${Number(inv.total_amount)}, 'pending', ${Number.isFinite(expires) ? expires : now + CHECKOUT_TTL_MS}, ${now},
+                ${inv.id}, ${inv.qr_string}, ${inv.qr_image_url}, ${inv.pay_url})
+        RETURNING *`;
+      return r!;
+    });
+  } catch (e) {
+    await qa.cancelInvoiceQuietly(inv.id);
+    throw e;
+  }
+  // Permintaan lama digantikan → bebaskan kode bayarnya di QRISApp.
+  for (const o of old) await qa.cancelInvoiceQuietly(o.inv);
+  return toCheckout(row);
+}
+
+/**
+ * Terapkan status invoice QRISApp ke pembayaran langganan. `paid` → paket aktif (idempoten) +
+ * kabari admin. Mengembalikan true bila ada perubahan.
+ */
+export async function applyInvoiceToPayment(inv: qa.QrisInvoice): Promise<boolean> {
+  const [p] = await sql<PaymentRow[]>`SELECT * FROM subscription_payments WHERE qrisapp_invoice_id = ${inv.id}`;
+  if (!p) return false;
+  if (inv.status === 'paid') {
+    if (p.status !== 'pending' && p.status !== 'expired') return false;
+    if (Number(inv.total_amount) !== Number(p.amount)) {
+      console.error(`[qrisapp] nominal invoice ${inv.id} (${inv.total_amount}) ≠ langganan ${p.id as string} (${p.amount as string}) — tidak diaktifkan`);
+      return false;
+    }
+    try {
+      const r = await confirmPayment(p.id as string, 'qrisapp');
+      const labels = await accountLabels(p.account_id as string, (p.business_id as string) ?? null);
+      void notifyAdmin({
+        text:
+          `👑 <b>Langganan Juragan lunas (QRISApp)</b>
+` +
+          `Toko: <b>${tgEsc(labels.businessName ?? '—')}</b>${labels.accountLabel ? ` (${tgEsc(labels.accountLabel)})` : ''}
+` +
+          `Periode: ${p.period === 'yearly' ? 'Tahunan' : 'Bulanan'} · diterima <b>${rupiah(Number(p.amount))}</b>
+` +
+          `Paket aktif otomatis s.d. ${new Date(r.endsAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric' })}.`,
+        linkPath: '/dashboard/subscriptions',
+        linkLabel: 'Buka langganan',
+      });
+      return true;
+    } catch (e) {
+      if (e instanceof AppError) return false; // sudah dikonfirmasi/ditolak di jalur lain
+      throw e;
+    }
+  }
+  if (inv.status === 'expired' || inv.status === 'cancelled') {
+    const r = await sql`UPDATE subscription_payments SET status = 'expired' WHERE id = ${p.id as string} AND status = 'pending' RETURNING id`;
+    return r.length > 0;
+  }
+  return false;
+}
+
+const lastSync = new Map<string, number>();
+
+/** Polling app: cek status invoice ke QRISApp (maks. sekali per 8 detik per pembayaran). */
+async function syncPayment(r: PaymentRow): Promise<void> {
+  const invId = r.qrisapp_invoice_id as string | null;
+  if (!invId || r.status !== 'pending' || !qa.qrisAppEnabled()) return;
+  const id = r.id as string;
+  const now = Date.now();
+  if (now - (lastSync.get(id) ?? 0) < 8_000) return;
+  lastSync.set(id, now);
+  if (lastSync.size > 2000) lastSync.clear();
+  try {
+    await applyInvoiceToPayment(await qa.getInvoice(invId));
+  } catch (e) {
+    console.error('[qrisapp] cek invoice langganan', id, (e as Error).message);
+  }
+}
+
 /** GET /v1/plan/checkout/:id — status terbaru (hanya milik akun pelaku; selain itu 404). */
 export async function getCheckout(auth: { userId: string }, id: string): Promise<Checkout> {
   const accountId = await plans.accountIdOfUser(auth.userId);
   if (!accountId || !/^[0-9a-f-]{36}$/i.test(id)) throw notFound('Pembayaran tidak ditemukan');
+  const [cur] = await sql<PaymentRow[]>`SELECT * FROM subscription_payments WHERE id = ${id} AND account_id = ${accountId}`;
+  if (cur) await syncPayment(cur);
   await expireStale(nowMs(), accountId);
   const [r] = await sql<PaymentRow[]>`
     SELECT * FROM subscription_payments WHERE id = ${id} AND account_id = ${accountId}`;
@@ -246,6 +391,15 @@ export function addPeriod(ms: number, period: PlanPeriod): number {
  * tetap boleh dikonfirmasi (dana masuk terlambat). Konfirmasi ganda ditolak.
  */
 export async function confirmPayment(id: string, admin: string): Promise<{ startsAt: number; endsAt: number }> {
+  const r = await confirmPaymentTx(id, admin);
+  if (admin !== 'qrisapp') {
+    const [p] = await sql<{ inv: string | null }[]>`SELECT qrisapp_invoice_id AS inv FROM subscription_payments WHERE id = ${id}`;
+    await qa.markPaidQuietly(p?.inv); // samakan catatan QRISApp
+  }
+  return r;
+}
+
+async function confirmPaymentTx(id: string, admin: string): Promise<{ startsAt: number; endsAt: number }> {
   const now = nowMs();
   return sql.begin(async (tx) => {
     const [p] = await tx<PaymentRow[]>`
@@ -274,9 +428,10 @@ export async function confirmPayment(id: string, admin: string): Promise<{ start
 export async function rejectPayment(id: string, admin: string, note: string): Promise<void> {
   const reason = note.trim();
   if (!reason) throw validation('Alasan penolakan wajib diisi');
-  const rows = await sql`
+  const rows = await sql<{ inv: string | null }[]>`
     UPDATE subscription_payments
     SET status = 'rejected', note = ${reason}, reviewed_by = ${admin}, reviewed_at = ${nowMs()}
-    WHERE id = ${id} AND status IN ('pending', 'expired') RETURNING id`;
+    WHERE id = ${id} AND status IN ('pending', 'expired') RETURNING qrisapp_invoice_id AS inv`;
   if (rows.length === 0) throw notFound('Pembayaran tidak ditemukan atau sudah diproses');
+  await qa.cancelInvoiceQuietly(rows[0]!.inv);
 }

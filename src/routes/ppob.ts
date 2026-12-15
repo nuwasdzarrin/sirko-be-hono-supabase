@@ -6,6 +6,7 @@ import { ok } from '../lib/envelope.js';
 import * as ppob from '../services/ppob.service.js';
 import * as pricing from '../services/ppob-pricing.service.js';
 import { verifyWebhookSecret } from '../lib/telegram.js';
+import * as qrisPayments from '../services/qris-payment.service.js';
 import { handleUpdate, type TgUpdate } from '../services/telegram-bot.service.js';
 
 /**
@@ -65,6 +66,13 @@ export const webhookRoutes = new Hono<AppEnv>().post('/digiflazz', async (c) => 
     signature: c.req.header('x-hub-signature'),
     event: c.req.header('x-digiflazz-event'),
   });
+  return c.text(r.body, r.status as 200);
+});
+
+/** Webhook QRISApp (top-up Poin & langganan). Status selalu dicek ulang ke API QRISApp. */
+webhookRoutes.post('/qrisapp', async (c) => {
+  const raw = await c.req.text();
+  const r = await qrisPayments.handleWebhook(raw, c.req.header('x-qrisapp-signature'));
   return c.text(r.body, r.status as 200);
 });
 

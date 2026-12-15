@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, Show } from 'solid-js';
+import { createMemo, createResource, createSignal, For, onCleanup, Show } from 'solid-js';
 import { useNavigate, useParams } from '@solidjs/router';
 import { ApiError } from '../lib/api';
 import { createLive } from '../lib/live';
@@ -119,6 +119,7 @@ function PointsTab() {
   const [amount, setAmount] = createSignal(100000);
   const [active, setActive] = createSignal<Topup | null>(null);
   const [error, setError] = createSignal('');
+  const [done, setDone] = createSignal('');
   const canTopup = () => can('pointTopup');
   const loadLedger = async (more = false) => {
     try {
@@ -142,19 +143,32 @@ function PointsTab() {
   return (
     <>
       <Show when={error() || data.error}><div class="alert err">{error() || errText(data.error)}</div></Show>
+      <Show when={done()}><div class="alert ok">{done()}</div></Show>
       <div class="cards points-cards" style={{ margin: '12px 0' }}>
         <div class="card kpi"><div class="mut small">Saldo Poin</div><div class="n">{data() ? rp(data()!.balance) : '…'}</div><div class="small mut">1 Poin = Rp1</div></div>
         <Show when={canTopup()}>
           <div class="card">
             <h2>Top-up Poin</h2>
             <MoneyInput value={amount()} onInput={setAmount} class="big-input" />
-            <p class="small mut">Min. {rp(data()?.minTopup ?? 0)} · maks. {rp(data()?.maxTopup ?? 0)}. Bayar lewat QRIS / transfer, Poin masuk setelah dikonfirmasi admin.</p>
+            <p class="small mut">Min. {rp(data()?.minTopup ?? 0)} · maks. {rp(data()?.maxTopup ?? 0)}. Bayar dengan scan QRIS — Poin masuk setelah pembayaran diterima.</p>
             <button class="btn primary block" disabled={!online() || amount() <= 0} onClick={() => void topup()}>Buat permintaan top-up</button>
           </div>
         </Show>
       </div>
       <For each={[...(active() ? [active()!] : []), ...(data()?.pendingTopups ?? []).filter((t) => t.id !== active()?.id)]}>
-        {(t) => <TopupCard t={t} onChange={(nt) => { setActive(nt.status === 'pending' ? nt : null); void refetch(); }} />}
+        {(t) => (
+          <TopupCard
+            t={t}
+            onChange={(nt) => {
+              setActive(nt.status === 'pending' ? nt : null);
+              if (nt.status === 'paid') {
+                setDone(`Pembayaran diterima — ${rp(nt.transferAmount)} Poin sudah masuk.`);
+                void loadLedger();
+              }
+              void refetch();
+            }}
+          />
+        )}
       </For>
       <h2 style={{ 'margin-top': '16px' }}>Mutasi Poin</h2>
       <div class="card flush">
@@ -180,6 +194,7 @@ function PointsTab() {
 function TopupCard(props: { t: Topup; onChange: (t: Topup) => void }) {
   const [err, setErr] = createSignal('');
   const ins = () => props.t.instructions;
+  const auto = () => ins()?.autoConfirm === true;
   const act = async (fn: () => Promise<Topup>) => {
     try {
       props.onChange(await fn());
@@ -187,16 +202,29 @@ function TopupCard(props: { t: Topup; onChange: (t: Topup) => void }) {
       setErr(errText(e));
     }
   };
+  // QRIS QRISApp: lunas terdeteksi otomatis → cek status tiap 8 detik selama kartu tampil.
+  const timer = setInterval(() => {
+    if (!auto() || props.t.status !== 'pending' || document.hidden) return;
+    void getTopup(props.t.id).then((nt) => nt.status !== 'pending' && props.onChange(nt)).catch(() => undefined);
+  }, 8000);
+  onCleanup(() => clearInterval(timer));
   return (
     <div class="card topup" style={{ 'margin-bottom': '10px' }}>
       <div class="row-btns">
         <h2 style={{ margin: 0 }}>Top-up {rp(props.t.amount)}</h2>
-        <span class={`badge ${props.t.status === 'pending' ? 'warn' : props.t.status === 'confirmed' ? '' : 'off'}`}>{({ pending: 'Menunggu pembayaran', confirmed: 'Berhasil', rejected: 'Ditolak', expired: 'Kedaluwarsa', cancelled: 'Dibatalkan' } as Record<string, string>)[props.t.status] ?? props.t.status}</span>
+        <span class={`badge ${props.t.status === 'pending' ? 'warn' : props.t.status === 'confirmed' ? '' : 'off'}`}>{({ pending: 'Menunggu pembayaran', paid: 'Berhasil', confirmed: 'Berhasil', rejected: 'Ditolak', expired: 'Kedaluwarsa', cancelled: 'Dibatalkan' } as Record<string, string>)[props.t.status] ?? props.t.status}</span>
       </div>
       <Show when={err()}><div class="alert err small">{err()}</div></Show>
       <Show when={props.t.status === 'pending'}>
-        <p>Transfer tepat <b class="big-amt">{rp(props.t.transferAmount || ins()?.transferAmount || props.t.amount)}</b> (termasuk kode unik {props.t.uniqueCode}) sebelum {fmtDateTime(props.t.expiresAt || ins()?.expiresAt || 0)}.</p>
+        <Show
+          when={auto()}
+          fallback={<p>Transfer tepat <b class="big-amt">{rp(props.t.transferAmount || ins()?.transferAmount || props.t.amount)}</b> (termasuk kode unik {props.t.uniqueCode}) sebelum {fmtDateTime(props.t.expiresAt || ins()?.expiresAt || 0)}.</p>}
+        >
+          <p>Total bayar <b class="big-amt">{rp(props.t.transferAmount)}</b> <span class="small mut">(top-up {rp(props.t.amount)} + kode unik {props.t.uniqueCode})</span>. Bayar sebelum {fmtDateTime(props.t.expiresAt)}.</p>
+        </Show>
         <Show when={ins()?.qrisImageUrl}><img class="qris" src={ins()!.qrisImageUrl!} alt="QRIS pembayaran top-up" /></Show>
+        <Show when={ins()?.payUrl}><p class="small"><a href={ins()!.payUrl!} target="_blank" rel="noopener">Buka halaman bayar QRIS ↗</a></p></Show>
+        <Show when={auto()}><p class="small mut">Menunggu pembayaran… status dicek otomatis.</p></Show>
         <Show when={ins()?.accountNo}><p class="small">{ins()!.bankName} <b>{ins()!.accountNo}</b> a.n. {ins()!.accountName}</p></Show>
         <Show when={ins()?.note}><p class="small mut">{ins()!.note}</p></Show>
         <div class="row-btns">

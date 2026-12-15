@@ -82,7 +82,7 @@ export async function stockTransfer(fromBusinessId: string, toBusinessId: string
 
 export interface PlanPrice { period: 'monthly' | 'yearly'; amount: number; maxStores: number }
 export interface Payment { qrisUrl: string | null; bankName: string | null; accountNo: string | null; accountName: string | null; note: string | null }
-export interface Checkout { id: string; period: 'monthly' | 'yearly'; amount: number; uniqueCode: number; expiresAt: number; qrisUrl: string | null; status: 'pending' | 'confirmed' | 'rejected' | 'expired'; note: string | null; plan: unknown }
+export interface Checkout { id: string; period: 'monthly' | 'yearly'; amount: number; uniqueCode: number; expiresAt: number; qrisUrl: string | null; status: 'pending' | 'confirmed' | 'rejected' | 'expired'; note: string | null; plan: unknown; payUrl: string | null; autoConfirm: boolean }
 
 const FALLBACK: PlanPrice[] = [{ period: 'monthly', amount: 49000, maxStores: 3 }, { period: 'yearly', amount: 499000, maxStores: 3 }];
 
@@ -109,6 +109,8 @@ const checkoutFromJson = (j: Record<string, unknown>, period?: Checkout['period'
   status: (['confirmed', 'rejected', 'expired'].includes(String(j.status)) ? j.status : 'pending') as Checkout['status'],
   note: (j.note as string) ?? null,
   plan: j.plan ?? null,
+  payUrl: (j.payUrl as string) || null,
+  autoConfirm: j.autoConfirm === true,
 });
 
 export const startCheckout = async (period: Checkout['period']) => checkoutFromJson((await authed<Record<string, unknown>>('POST', '/v1/plan/checkout', { period })).data, period);

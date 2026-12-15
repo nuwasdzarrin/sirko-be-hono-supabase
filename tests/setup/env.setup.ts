@@ -59,6 +59,10 @@ process.env.DIGIFLAZZ_API_KEY = 'test-df-key';
 process.env.DIGIFLAZZ_WEBHOOK_SECRET = 'test-df-webhook-secret';
 process.env.DIGIFLAZZ_TESTING = 'true';
 process.env.PPOB_JOBS = '0';
+// QRISApp: default nonaktif di test (mode manual); test QRISApp mengaktifkan dengan key & transport palsu.
+delete process.env.QRISAPP_API_KEY;
+delete process.env.QRISAPP_QRIS_ID;
+delete process.env.QRISAPP_WEBHOOK_SECRET;
 delete process.env.RESEND_API_KEY; // email asli tak boleh terkirim dari test
 // Akun: kode OTP ikut di respons (devCode) agar helper test bisa verifikasi tanpa email.
 process.env.AUTH_DEV_OTP_ECHO = 'true';

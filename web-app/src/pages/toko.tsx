@@ -299,10 +299,16 @@ export function LanggananPage() {
           <div class="card topup" style={{ 'max-width': '520px' }}>
             <Show when={c().status === 'pending'}>
               <h2>Bayar {rp(c().amount)}</h2>
-              <p>Bayar tepat <b class="big-amt">{rp(c().amount)}</b> (termasuk kode unik {c().uniqueCode}) sebelum {fmtDateTime(c().expiresAt)}.</p>
+              <Show
+                when={c().autoConfirm}
+                fallback={<p>Bayar tepat <b class="big-amt">{rp(c().amount)}</b> (termasuk kode unik {c().uniqueCode}) sebelum {fmtDateTime(c().expiresAt)}.</p>}
+              >
+                <p>Scan QRIS di bawah — total <b class="big-amt">{rp(c().amount)}</b> <span class="small mut">(termasuk kode unik {c().uniqueCode})</span> sudah terisi otomatis. Bayar sebelum {fmtDateTime(c().expiresAt)}.</p>
+              </Show>
               <Show when={c().qrisUrl ?? catalog()?.payment.qrisUrl}><img class="qris" src={(c().qrisUrl ?? catalog()?.payment.qrisUrl)!} alt="QRIS pembayaran Paket Juragan" /></Show>
-              <Show when={catalog()?.payment.accountNo}><p class="small">{catalog()!.payment.bankName} <b>{catalog()!.payment.accountNo}</b> a.n. {catalog()!.payment.accountName}</p></Show>
-              <p class="small mut">Status dicek otomatis tiap 10 detik. Paket aktif setelah pembayaran dikonfirmasi admin.</p>
+              <Show when={c().payUrl}><p class="small"><a href={c().payUrl!} target="_blank" rel="noopener">Buka halaman bayar QRIS ↗</a></p></Show>
+              <Show when={!c().autoConfirm && catalog()?.payment.accountNo}><p class="small">{catalog()!.payment.bankName} <b>{catalog()!.payment.accountNo}</b> a.n. {catalog()!.payment.accountName}</p></Show>
+              <p class="small mut">{c().autoConfirm ? 'Status dicek otomatis tiap 10 detik — Paket Juragan aktif begitu pembayaran diterima.' : 'Status dicek otomatis tiap 10 detik. Paket aktif setelah pembayaran dikonfirmasi admin.'}</p>
             </Show>
             <Show when={c().status === 'confirmed'}><div class="alert ok">Pembayaran dikonfirmasi — Paket Juragan aktif. Terima kasih!</div></Show>
             <Show when={c().status === 'rejected' || c().status === 'expired'}>

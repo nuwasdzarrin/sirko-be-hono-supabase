@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { app } from './app.js';
 import { startPpobJobs } from './services/ppob.service.js';
+import { startQrisPaymentJobs } from './services/qris-payment.service.js';
 import { newlyLive, pathOf, purgeOldLeads } from './services/site.service.js';
 import { submitUrls } from './site/indexnow.js';
 import { TOOLS } from './site/tools.js';
@@ -15,6 +16,8 @@ const hostname = process.env.HOST ?? '127.0.0.1';
 
 // Tugas berkala PPOB (cek order pending ke Digiflazz). Matikan dengan PPOB_JOBS=0.
 startPpobJobs();
+// Rekonsiliasi pembayaran QRISApp (cadangan webhook) tiap menit.
+startQrisPaymentJobs();
 
 // Retensi formulir situs (12 bulan, kebijakan privasi): bersihkan saat start & tiap 24 jam.
 const purgeLeads = () => purgeOldLeads().then((n) => n && console.log(`[site] ${n} kiriman formulir lama dihapus`)).catch((e) => console.error('[site] purge', e.message));

@@ -86,6 +86,15 @@ const rawSchema = z.object({
     .transform((v) => v === 'true' || v === '1'),
   // 0 = matikan tugas berkala PPOB (cek order pending) di proses ini.
   PPOB_JOBS: z.string().optional(),
+  // Pembayaran QRIS dinamis via QRISApp (top-up Poin & langganan Juragan). Kosong → mode lama
+  // (QRIS statis + kode unik + konfirmasi manual admin).
+  QRISAPP_API_KEY: z.string().optional(),
+  QRISAPP_BASE_URL: z.string().url().default('https://qrisapp.tanotif.com/api/v1'),
+  // UUID QRIS tujuan (GET /qris). Kosong → QRIS pertama di akun.
+  QRISAPP_QRIS_ID: z.string().optional(),
+  // Secret webhook (menu API & Webhook QRISApp). Diisi → tanda tangan X-QRISApp-Signature wajib cocok.
+  // Kosong pun aman: status invoice selalu dicek ulang ke API sebelum diproses.
+  QRISAPP_WEBHOOK_SECRET: z.string().optional(),
   // Email transaksional (token listrik) via Resend. Kosong → email dilewati (dicatat).
   RESEND_API_KEY: z.string().optional(),
   // Pengirim terverifikasi di Resend, mis. "Sirko <noreply@sirko.id>".

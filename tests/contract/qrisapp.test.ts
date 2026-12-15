@@ -1,0 +1,263 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { createHmac } from 'node:crypto';
+import { app } from '../../src/app.js';
+import { sql } from '../../src/db/client.js';
+import { runMigrations } from '../../src/db/migrate.js';
+import { uuid } from '../../src/lib/uuid.js';
+import { setNotifyTransport, type AdminNotice } from '../../src/lib/notify.js';
+import { setQrisAppConfig, setQrisAppTransport, type QrisInvoice } from '../../src/lib/qrisapp.js';
+import * as points from '../../src/services/points.service.js';
+import { reconcilePaid } from '../../src/services/qris-payment.service.js';
+import { registerOwnerStore } from '../helpers/owner-store.js';
+
+/**
+ * Contract test pembayaran QRISApp (top-up Poin & langganan Juragan) dengan QRISApp tiruan:
+ * invoice dinamis, lunas otomatis lewat webhook / polling / rekonsiliasi, webhook palsu ditolak.
+ */
+
+let dbUp = false;
+try {
+  await sql`SELECT 1`;
+  dbUp = true;
+} catch (err) {
+  console.warn(`[contract] DB tak tersambung — suite di-skip: ${(err as Error).message}`);
+}
+const suite = dbUp ? describe : describe.skip;
+
+const SECRET = 'whsec-test';
+const QRIS_ID = '3f6c2a9e-8b41-4d27-9e5a-1c0b7d4f2e18';
+
+/** QRISApp tiruan dalam memori. */
+const invoices = new Map<string, QrisInvoice>();
+const calls: string[] = [];
+let nextCode = 37;
+async function fakeQrisApp(method: string, path: string, body?: any) {
+  calls.push(`${method} ${path}`);
+  if (method === 'POST' && path === '/invoices') {
+    if (body.qris_id !== QRIS_ID) return { status: 404, json: { error: { code: 'not_found', message: 'QRIS tak ada' } } };
+    const id = uuid();
+    const code = nextCode++;
+    const inv: QrisInvoice = {
+      id,
+      ref_id: body.ref_id,
+      qris_id: body.qris_id,
+      amount: body.amount,
+      unique_code: code,
+      total_amount: body.amount + code,
+      status: 'pending',
+      qr_string: `000201010212-${id}`,
+      qr_image_url: `https://qrisapp.test/pay/${id}/qr.png`,
+      pay_url: `https://qrisapp.test/pay/${id}`,
+      expires_at: new Date(Date.now() + body.expiry_minutes * 60_000).toISOString(),
+      paid_at: null,
+      metadata: body.metadata,
+    };
+    invoices.set(id, inv);
+    return { status: 201, json: { data: inv } };
+  }
+  const m = path.match(/^\/invoices\/([^/?]+)(?:\/(cancel|paid))?$/);
+  if (m) {
+    const inv = invoices.get(decodeURIComponent(m[1]!));
+    if (!inv) return { status: 404, json: { error: { code: 'not_found', message: 'tak ada' } } };
+    if (m[2] === 'cancel') {
+      if (inv.status !== 'pending') return { status: 409, json: { error: { code: 'invalid_state', message: 'x' } } };
+      inv.status = 'cancelled';
+    }
+    if (m[2] === 'paid') inv.status = 'paid';
+    return { status: 200, json: { data: inv } };
+  }
+  if (path.startsWith('/invoices?status=')) {
+    const st = new URLSearchParams(path.split('?')[1]).get('status');
+    return { status: 200, json: { data: [...invoices.values()].filter((i) => i.status === st) } };
+  }
+  return { status: 404, json: { error: { code: 'not_found', message: path } } };
+}
+
+const pay = (id: string) => {
+  invoices.get(id)!.status = 'paid';
+  invoices.get(id)!.paid_at = new Date().toISOString();
+};
+
+function signed(body: string, secret = SECRET, t = Math.floor(Date.now() / 1000)) {
+  return `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
+}
+
+async function webhook(invoiceId: string, sig?: string) {
+  const body = JSON.stringify({ event: 'invoice.paid', created_at: new Date().toISOString(), data: { id: invoiceId, status: 'paid' } });
+  const res = await app.request('/v1/webhooks/qrisapp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-QRISApp-Event': 'invoice.paid', 'X-QRISApp-Signature': sig ?? signed(body) },
+    body,
+  });
+  return res.status;
+}
+
+async function req(method: string, path: string, token?: string, body?: unknown) {
+  const res = await app.request(path, {
+    method,
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, json: (await res.json()) as any };
+}
+
+suite('Pembayaran QRISApp — top-up Poin & langganan Juragan', () => {
+  const tag = uuid().slice(0, 8);
+  let token = '';
+  let businessId = '';
+  let accountId = '';
+  const notices: AdminNotice[] = [];
+  const restores: Array<() => void> = [];
+
+  beforeAll(async () => {
+    await runMigrations(sql);
+    await sql`DELETE FROM app_config WHERE key = 'points'`;
+    restores.push(setNotifyTransport(async (n) => void notices.push(n)));
+    restores.push(setQrisAppTransport(fakeQrisApp));
+    restores.push(setQrisAppConfig({ apiKey: 'qa_live_test', qrisId: QRIS_ID, webhookSecret: SECRET }));
+    const { json } = await registerOwnerStore({
+      business: { name: `Toko QRIS ${tag}` },
+      owner: { name: `Owner ${tag}`, email: `qris-${tag}@toko.id`, password: 'rahasia123' },
+    });
+    token = json.data.accessToken;
+    businessId = json.data.business.id;
+    accountId = (await points.ownerAccountId(businessId))!;
+  });
+
+  afterAll(async () => {
+    for (const r of restores.reverse()) r();
+    await sql`ALTER TABLE point_ledger DISABLE TRIGGER trg_point_ledger_immutable`;
+    await sql`DELETE FROM point_ledger WHERE account_id = ${accountId}`;
+    await sql`DELETE FROM point_topups WHERE account_id = ${accountId}`;
+    await sql`DELETE FROM point_accounts WHERE account_id = ${accountId}`;
+    await sql`ALTER TABLE point_ledger ENABLE TRIGGER trg_point_ledger_immutable`;
+    await sql`DELETE FROM subscriptions WHERE account_id = ${accountId}`;
+    await sql`DELETE FROM subscription_payments WHERE account_id = ${accountId}`;
+    await sql.end({ timeout: 5 });
+  });
+
+  it('top-up → invoice QRISApp: QR dinamis, nominal + kode unik dari QRISApp, tanpa rekening & tanpa notifikasi "cek mutasi"', async () => {
+    const r = await req('POST', '/v1/points/topups', token, { amount: 100_000 });
+    expect(r.status).toBe(201);
+    const { topup, instructions } = r.json.data;
+    const inv = [...invoices.values()].find((i) => i.ref_id === `sirko-topup-${topup.id}`)!;
+    expect(inv).toBeTruthy();
+    expect(inv.amount).toBe(100_000);
+    expect(topup).toMatchObject({ status: 'pending', uniqueCode: inv.unique_code, transferAmount: inv.total_amount, qrisappInvoiceId: inv.id });
+    expect(instructions).toMatchObject({
+      transferAmount: inv.total_amount,
+      qrisImageUrl: inv.qr_image_url,
+      payUrl: inv.pay_url,
+      qrString: inv.qr_string,
+      accountNo: '',
+      autoConfirm: true,
+    });
+    expect(notices.some((n) => n.text.includes('Top-up Poin baru'))).toBe(false);
+  });
+
+  it('webhook bertanda tangan salah / tanpa tanda tangan → 401, Poin tak masuk', async () => {
+    const t = (await req('POST', '/v1/points/topups', token, { amount: 50_000 })).json.data.topup;
+    pay(t.qrisappInvoiceId);
+    expect(await webhook(t.qrisappInvoiceId, signed('lain', SECRET))).toBe(401);
+    expect(await webhook(t.qrisappInvoiceId, signed('x', 'secret-palsu'))).toBe(401);
+    expect((await points.getTopup(t.id))!.status).toBe('pending');
+    invoices.get(t.qrisappInvoiceId)!.status = 'pending';
+    await req('POST', `/v1/points/topups/${t.id}/cancel`, token);
+    expect(invoices.get(t.qrisappInvoiceId)!.status).toBe('cancelled'); // kode bayar dibebaskan
+  });
+
+  it('webhook sah tapi invoice di QRISApp BELUM lunas → tak dikredit (isi webhook tak dipercaya)', async () => {
+    const t = (await req('POST', '/v1/points/topups', token, { amount: 20_000 })).json.data.topup;
+    expect(await webhook(t.qrisappInvoiceId)).toBe(200);
+    expect((await points.getTopup(t.id))!.status).toBe('pending');
+    await req('POST', `/v1/points/topups/${t.id}/cancel`, token);
+  });
+
+  it('webhook lunas → Poin masuk otomatis sebesar total bayar, sekali saja walau webhook berulang', async () => {
+    const before = await points.balanceOf(accountId);
+    const list = (await req('GET', '/v1/points/topups', token)).json.data as any[];
+    const t = list.find((x) => x.amount === 100_000 && x.status === 'pending');
+    pay(t.qrisappInvoiceId);
+    const statuses = await Promise.all([webhook(t.qrisappInvoiceId), webhook(t.qrisappInvoiceId), webhook(t.qrisappInvoiceId)]);
+    expect(statuses.every((s) => s === 200)).toBe(true);
+    const after = await points.balanceOf(accountId);
+    expect(after - before).toBe(t.transferAmount);
+    const done = (await points.getTopup(t.id))!;
+    expect(done).toMatchObject({ status: 'paid', confirmedBy: 'qrisapp' });
+    await new Promise((res) => setTimeout(res, 20));
+    expect(notices.filter((n) => n.text.includes('Top-up Poin lunas')).length).toBe(1);
+  });
+
+  it('webhook tak sampai → polling app (GET /topups/:id) mendeteksi lunas', async () => {
+    const t = (await req('POST', '/v1/points/topups', token, { amount: 25_000 })).json.data.topup;
+    pay(t.qrisappInvoiceId);
+    const r = await req('GET', `/v1/points/topups/${t.id}`, token);
+    expect(r.json.data.status).toBe('paid');
+    expect(r.json.data.instructions).toBeNull();
+  });
+
+  it('dibayar setelah kedaluwarsa → rekonsiliasi berkala tetap mengkredit', async () => {
+    const t = (await req('POST', '/v1/points/topups', token, { amount: 30_000 })).json.data.topup;
+    await sql`UPDATE point_topups SET expires_at = ${Date.now() - 1000} WHERE id = ${t.id}`;
+    await points.expireStale();
+    expect((await points.getTopup(t.id))!.status).toBe('expired');
+    pay(t.qrisappInvoiceId);
+    invoices.get(t.qrisappInvoiceId)!.paid_late = true;
+    expect(await reconcilePaid()).toBe(1);
+    expect((await points.getTopup(t.id))!.status).toBe('paid');
+    expect(await reconcilePaid()).toBe(0);
+  });
+
+  it('nominal invoice ≠ nominal top-up → tidak dikredit', async () => {
+    const t = (await req('POST', '/v1/points/topups', token, { amount: 40_000 })).json.data.topup;
+    pay(t.qrisappInvoiceId);
+    invoices.get(t.qrisappInvoiceId)!.total_amount = 1;
+    expect(await webhook(t.qrisappInvoiceId)).toBe(200);
+    expect((await points.getTopup(t.id))!.status).toBe('pending');
+  });
+
+  it('webhook invoice yang bukan milik Sirko → 200 diabaikan; id rusak → 400', async () => {
+    expect(await webhook(uuid())).toBe(200);
+    expect(await webhook('bukan-uuid')).toBe(400);
+  });
+
+  it('langganan Juragan: checkout → invoice QRISApp; /v1/plans tanpa rekening/QRIS statis', async () => {
+    const plans = await req('GET', '/v1/plans', token);
+    expect(plans.json.data.payment).toMatchObject({ qrisUrl: null, accountNo: null });
+    const co = await req('POST', '/v1/plan/checkout', token, { period: 'yearly' });
+    expect(co.status).toBe(201);
+    const c = co.json.data;
+    const inv = [...invoices.values()].find((i) => i.ref_id === `sirko-juragan-${c.id}`)!;
+    expect(inv.amount).toBe(499_000);
+    expect(c).toMatchObject({ status: 'pending', amount: inv.total_amount, uniqueCode: inv.unique_code, qrisUrl: inv.qr_image_url, payUrl: inv.pay_url, autoConfirm: true });
+
+    // checkout ulang → yang lama expired & invoice lamanya dibatalkan di QRISApp
+    const co2 = (await req('POST', '/v1/plan/checkout', token, { period: 'monthly' })).json.data;
+    expect(invoices.get(inv.id)!.status).toBe('cancelled');
+    const inv2 = [...invoices.values()].find((i) => i.ref_id === `sirko-juragan-${co2.id}`)!;
+
+    pay(inv2.id);
+    expect(await webhook(inv2.id)).toBe(200);
+    expect(await webhook(inv2.id)).toBe(200);
+    const st = await req('GET', `/v1/plan/checkout/${co2.id}`, token);
+    expect(st.json.data.status).toBe('confirmed');
+    expect(st.json.data.plan).toMatchObject({ name: 'juragan' });
+    const subs = await sql`SELECT * FROM subscriptions WHERE account_id = ${accountId}`;
+    expect(subs).toHaveLength(1);
+    await new Promise((res) => setTimeout(res, 20));
+    expect(notices.some((n) => n.text.includes('Langganan Juragan lunas'))).toBe(true);
+  });
+
+  it('QRISApp gagal saat membuat invoice → pesan ramah, tak ada baris yatim', async () => {
+    const restore = setQrisAppTransport(async () => ({ status: 500, json: {} }));
+    try {
+      const r = await req('POST', '/v1/points/topups', token, { amount: 60_000 });
+      expect(r.status).toBe(409);
+      expect(r.json.error.message).toMatch(/QRIS sedang tidak tersedia/);
+      const rows = await sql`SELECT 1 FROM point_topups WHERE account_id = ${accountId} AND amount = 60000`;
+      expect(rows).toHaveLength(0);
+    } finally {
+      restore();
+    }
+  });
+});
