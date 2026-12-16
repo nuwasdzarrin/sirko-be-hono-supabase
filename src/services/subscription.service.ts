@@ -347,6 +347,23 @@ async function syncPayment(r: PaymentRow): Promise<void> {
   }
 }
 
+/** Semua pembayaran langganan akun (terbaru dulu), pending disegarkan ke QRISApp — Tagihan Sirko. */
+export async function listPaymentsForAccount(accountId: string, limit = 50): Promise<Array<Checkout & { createdAt: number; reviewedAt: number | null }>> {
+  const pending = await sql<PaymentRow[]>`SELECT * FROM subscription_payments WHERE account_id = ${accountId} AND status = 'pending'`;
+  await Promise.all(pending.map((r) => syncPayment(r)));
+  await expireStale(nowMs(), accountId);
+  const rows = await sql<PaymentRow[]>`
+    SELECT * FROM subscription_payments WHERE account_id = ${accountId} ORDER BY created_at DESC LIMIT ${limit}`;
+  const cfg = await paymentConfig();
+  return Promise.all(
+    rows.map(async (r) => ({
+      ...(await toCheckout(r, cfg.qrisUrl)),
+      createdAt: Number(r.created_at),
+      reviewedAt: r.reviewed_at == null ? null : Number(r.reviewed_at),
+    })),
+  );
+}
+
 /** GET /v1/plan/checkout/:id — status terbaru (hanya milik akun pelaku; selain itu 404). */
 export async function getCheckout(auth: { userId: string }, id: string): Promise<Checkout> {
   const accountId = await plans.accountIdOfUser(auth.userId);

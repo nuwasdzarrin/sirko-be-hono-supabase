@@ -30,6 +30,7 @@ const pages = {
   pembelian: () => import('./pages/pembelian'),
   ppob: () => import('./pages/ppob'),
   toko: () => import('./pages/toko'),
+  tagihan: () => import('./pages/tagihan'),
   shift: () => import('./pages/shift'),
   ringkasan: () => import('./pages/ringkasan-karyawan'),
   katalog: () => import('./pages/katalog'),
@@ -45,6 +46,7 @@ const PembelianPage = lazy(() => pages.pembelian().then((m) => ({ default: m.Pem
 const PpobPage = lazy(() => pages.ppob().then((m) => ({ default: m.PpobPage })));
 const TokoPage = lazy(() => pages.toko().then((m) => ({ default: m.TokoPage })));
 const LanggananPage = lazy(() => pages.toko().then((m) => ({ default: m.LanggananPage })));
+const TagihanPage = lazy(() => pages.tagihan().then((m) => ({ default: m.TagihanPage })));
 const ShiftPage = lazy(() => pages.shift().then((m) => ({ default: m.ShiftPage })));
 const RingkasanKaryawanPage = lazy(() => pages.ringkasan().then((m) => ({ default: m.RingkasanKaryawanPage })));
 const KatalogPage = lazy(() => pages.katalog().then((m) => ({ default: m.KatalogPage })));
@@ -117,6 +119,7 @@ function App() {
         <Route path="/ppob/:tab?" component={guardAny(['ppobSell', 'pointTopup'], PpobPage)} />
         <Route path="/toko/:tab?" component={ownerOnly(TokoPage)} />
         <Route path="/langganan" component={ownerOnly(LanggananPage)} />
+        <Route path="/tagihan" component={ownerOnly(TagihanPage)} />
         <Route path="*" component={() => <Navigate href="/" />} />
       </Route>
     </Router>

@@ -11,6 +11,7 @@ import {
 import { fmtDateTime } from '../pos/receipt';
 import { MoneyInput } from './ui';
 import { QrisPay } from '../ui/qris-pay';
+import { refreshBills } from '../cloud/billing';
 import { Icon } from '../ui/icon';
 
 /** Layar PPOB (seperti aplikasi): Poin Sirko (/ppob/poin) & Riwayat PPOB (/ppob/riwayat) terpisah.
@@ -137,6 +138,7 @@ function PointsTab() {
     try {
       setActive(await createTopup(amount()));
       void refetch();
+      void refreshBills();
     } catch (e) {
       setError(errText(e));
     }
@@ -162,6 +164,7 @@ function PointsTab() {
             t={t}
             onChange={(nt) => {
               setActive(nt.status === 'pending' ? nt : null);
+              void refreshBills();
               if (nt.status === 'paid') {
                 setDone(`Pembayaran diterima — ${rp(nt.transferAmount)} Poin sudah masuk.`);
                 void loadLedger();

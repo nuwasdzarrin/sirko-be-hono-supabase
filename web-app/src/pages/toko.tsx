@@ -1,5 +1,5 @@
 import { createMemo, createResource, createSignal, For, onCleanup, Show } from 'solid-js';
-import { useNavigate, useParams } from '@solidjs/router';
+import { A, useNavigate, useParams } from '@solidjs/router';
 import type { Row } from '../db/db';
 import { ApiError } from '../lib/api';
 import { createLive } from '../lib/live';
@@ -13,6 +13,7 @@ import {
 } from '../cloud/stores';
 import { QrisPay } from '../ui/qris-pay';
 import { PlanBadge } from '../ui/plan-badge';
+import { payableBills, refreshBills } from '../cloud/billing';
 import { fmtDateTime } from '../pos/receipt';
 
 /** Toko Saya (Paket Juragan) & Langganan — sama dengan layar Toko Saya / Paket Juragan aplikasi HP (pemilik). */
@@ -249,16 +250,31 @@ export function LanggananPage() {
         if (c.status !== 'pending') {
           clearInterval(timer);
           if (c.status === 'confirmed') void syncNow({ full: true });
+          void refreshBills();
         }
       } catch {
         /* coba lagi di putaran berikut */
       }
     }, 10_000);
   };
+  // Lanjutkan checkout yang masih menunggu (QR sama) — kecuali pengguna sengaja memilih paket lain.
+  const params = new URLSearchParams(location.search);
+  if (!params.has('pilih')) {
+    void refreshBills().then(() => {
+      const b = payableBills().find((x) => x.kind === 'juragan');
+      if (!b || checkout()) return;
+      setCheckout({
+        id: b.id, period: b.period ?? 'monthly', amount: b.total, uniqueCode: b.uniqueCode, expiresAt: b.expiresAt,
+        qrisUrl: null, status: 'pending', note: null, plan: null, payUrl: b.payUrl, qrString: b.qrString, autoConfirm: b.autoConfirm,
+      });
+      poll(b.id);
+    });
+  }
   const buy = async (period: Checkout['period']) => {
     setError('');
     try {
       const c = await startCheckout(period);
+      void refreshBills();
       setCheckout(c);
       poll(c.id);
     } catch (e) {
@@ -323,6 +339,10 @@ export function LanggananPage() {
                 />
               </Show>
               <p class="small mut">{c().autoConfirm ? 'Status dicek otomatis tiap 10 detik — Paket Juragan aktif begitu pembayaran diterima.' : 'Status dicek otomatis tiap 10 detik. Paket aktif setelah pembayaran dikonfirmasi admin.'}</p>
+              <p class="small mut">Tagihan ini tersimpan di <A href="/tagihan">Tagihan Sirko</A> (dan ikon lonceng) — boleh pindah menu, lanjutkan kapan saja dengan QR yang sama.</p>
+              <div class="row-btns">
+                <button class="btn sm" onClick={() => { clearInterval(timer); setCheckout(null); }}>Pilih paket lain</button>
+              </div>
             </Show>
             <Show when={c().status === 'confirmed'}><div class="alert ok">Pembayaran dikonfirmasi — Paket Juragan aktif. Terima kasih!</div></Show>
             <Show when={c().status === 'rejected' || c().status === 'expired'}>

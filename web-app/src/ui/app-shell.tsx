@@ -5,6 +5,7 @@ import { allowed, isActive, MORE, OWNER, pageTitle, TABS, type NavItem } from '.
 import { ppobStatus } from '../cloud/ppob';
 import { rp } from '../pos/calc';
 import { PlanBadge } from './plan-badge';
+import { NotifBell } from './notif-bell';
 import { activeStore, can, hasFeature, lockToUserPicker, online, sync, syncNow, user } from '../state';
 
 /**
@@ -76,6 +77,7 @@ export function MobileAppBar() {
       <span class="m-title">{tab().label}</span>
       <span class="spacer" />
       <SyncIcon />
+      <NotifBell />
       <PointsChip />
     </header>
   );
@@ -238,6 +240,7 @@ export function DesktopTopBar() {
       <span class="m-title">{pageTitle(path())?.title ?? 'Sirko'}</span>
       <span class="spacer" />
       <SyncChip />
+      <NotifBell />
       <PointsChip />
     </header>
   );

@@ -248,6 +248,41 @@ suite('Pembayaran QRISApp — top-up Poin & langganan Juragan', () => {
     expect(notices.some((n) => n.text.includes('Langganan Juragan lunas'))).toBe(true);
   });
 
+  it('Tagihan Sirko: gabungan top-up & langganan; yang menunggu membawa QR-nya (lanjut tanpa QR baru); hanya pemilik', async () => {
+    const t = (await req('POST', '/v1/points/topups', token, { amount: 35_000 })).json.data.topup;
+    const co = (await req('POST', '/v1/plan/checkout', token, { period: 'yearly' })).json.data;
+    const callsBefore = calls.filter((c) => c === 'POST /invoices').length;
+
+    const r = await req('GET', '/v1/billing', token);
+    expect(r.status).toBe(200);
+    const items = r.json.data.items as any[];
+    const top = items.find((b) => b.id === t.id);
+    const jur = items.find((b) => b.id === co.id);
+    expect(top).toMatchObject({ kind: 'topup', status: 'pending', amount: 35_000, total: t.transferAmount, autoConfirm: true });
+    expect(top.qrString).toBe(invoices.get(t.qrisappInvoiceId)!.qr_string);
+    expect(jur).toMatchObject({ kind: 'juragan', status: 'pending', amount: 499_000, period: 'yearly', total: co.amount });
+    expect(jur.qrString).toBeTruthy();
+    // sudah lunas sebelumnya → tercatat 'paid'
+    expect(items.some((b) => b.kind === 'juragan' && b.status === 'paid')).toBe(true);
+    expect(items.some((b) => b.kind === 'topup' && b.status === 'paid')).toBe(true);
+    expect(r.json.data.pendingCount).toBe(items.filter((b) => b.status === 'pending').length);
+    // terbaru dulu; membaca tagihan tidak membuat invoice baru
+    expect(items.map((b) => b.createdAt)).toEqual([...items.map((b) => b.createdAt)].sort((a, b) => b - a));
+    expect(calls.filter((c) => c === 'POST /invoices').length).toBe(callsBefore);
+
+    // dibayar di luar (webhook belum sampai) → membuka Tagihan Sirko langsung menampilkan lunas.
+    // (Top-up baru: pengecekan ke QRISApp dibatasi sekali per 8 detik per tagihan.)
+    const t2 = (await req('POST', '/v1/points/topups', token, { amount: 45_000 })).json.data.topup;
+    pay(t2.qrisappInvoiceId);
+    const r2 = await req('GET', '/v1/billing', token);
+    expect((r2.json.data.items as any[]).find((b) => b.id === t2.id)).toMatchObject({ status: 'paid', qrString: null });
+
+    const { signAccessToken } = await import('../../src/lib/jwt.js');
+    const cashier = await signAccessToken({ userId: uuid(), businessId, role: 'cashier' });
+    expect((await req('GET', '/v1/billing', cashier)).status).toBe(403);
+    expect((await req('GET', '/v1/billing')).status).toBe(401);
+  });
+
   it('QRISApp gagal saat membuat invoice → pesan ramah, tak ada baris yatim', async () => {
     const restore = setQrisAppTransport(async () => ({ status: 500, json: {} }));
     try {

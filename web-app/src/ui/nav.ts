@@ -31,6 +31,7 @@ export const TABS: NavItem[] = [
 export const OWNER: NavItem[] = [
   { path: '/langganan', label: 'Paket Juragan', icon: 'workspacePremium', ownerOnly: true, sub: 'Multi-cabang, karyawan, laporan Excel/PDF, logo struk' },
   { path: '/ppob/poin', label: 'Poin Sirko', icon: 'bolt', ownerOnly: true, sub: 'Saldo, top-up & mutasi Poin untuk PPOB' },
+  { path: '/tagihan', label: 'Tagihan Sirko', icon: 'requestQuote', ownerOnly: true, sub: 'Pembayaran top-up & langganan: lanjut bayar & riwayat' },
   { path: '/toko', label: 'Toko Saya', icon: 'storefront', ownerOnly: true, sub: 'Pindah toko, tambah cabang, laporan gabungan' },
 ];
 
@@ -85,6 +86,7 @@ const TITLES: Array<[RegExp, string, string]> = [
   [/^\/ppob/, 'PPOB', ''],
   [/^\/toko/, 'Toko Saya', ''],
   [/^\/langganan$/, 'Paket Juragan', ''],
+  [/^\/tagihan$/, 'Tagihan Sirko', ''],
   [/^\/data$/, 'Sinkronisasi', ''],
   [/^\/pengaturan$/, 'Pengaturan', ''],
 ];

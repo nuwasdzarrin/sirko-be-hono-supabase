@@ -529,6 +529,13 @@ async function syncTopup(t: Topup): Promise<void> {
   }
 }
 
+/** Cek ke QRISApp semua top-up QRIS yang masih menunggu milik akun (halaman Tagihan Sirko). */
+export async function refreshPendingTopups(accountId: string): Promise<void> {
+  const rows = await sql<Row[]>`${topupSelect()} WHERE t.account_id = ${accountId} AND t.status = 'pending' AND t.qrisapp_invoice_id IS NOT NULL`;
+  await Promise.all(rows.map((r) => syncTopup(topupItem(r))));
+  await expireStale();
+}
+
 export async function getTopup(id: string): Promise<Topup | null> {
   if (!UUID_RE.test(id)) return null;
   const rows = await sql<Row[]>`${topupSelect()} WHERE t.id = ${id}`;
