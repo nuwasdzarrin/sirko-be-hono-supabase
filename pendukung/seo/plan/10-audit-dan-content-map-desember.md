@@ -9,7 +9,7 @@ Brief penulisan batch ini: `pendukung/seo/konten/BRIEF-DESEMBER.md`.
 |---|---|---|---|---|
 | 1 | Teknis | `http://sirkopos.com/…` menjawab **200** (tidak dialihkan ke https) → dua versi setiap URL | Konten ganda, sinyal kanonik terpecah | **Diperbaiki** (301 di aplikasi, branch ini). Tetap nyalakan *Always Use HTTPS* di Cloudflare sebagai lapis kedua |
 | 2 | Teknis | Artikel terjadwal: `dateModified` (tanggal dibuat, mis. 23 Nov) **lebih awal** dari `datePublished` (13 Des); `lastmod` sitemap ikut lama | Schema tidak konsisten; crawler bisa menganggap URL tidak berubah | **Diperbaiki** (`modifiedOf` = maks(diubah, terbit)) |
-| 3 | Data | Akun Google di Chrome kerja ini **tidak punya akses** ke properti GSC sirkopos.com | Keputusan konten belum bisa memakai kueri nyata | Pemilik: tambahkan akun kerja sebagai pengguna *Penuh* di GSC (Setelan → Pengguna) |
+| 3 | Data | GSC dibaca lewat akun pemilik di Chrome (lihat §1b) | — | Selesai |
 | 4 | Konten | 16 artikel + 12 halaman fitur; klaster **Stok**, **Keuangan harian**, **Operasional/karyawan**, **Pemasok** masih tipis | Otoritas topikal kurang; tautan internal antarartikel sedikit | Batch Desember mengisi 4 klaster ini |
 | 5 | Konten | Artikel lama tidak punya grafik/data visual; pesaing atas juga jarang | Peluang beda: grafik + tabel = lebih mudah dikutip (termasuk AI Overview) | Mulai batch ini: 1 grafik/artikel (`scripts/site-charts.ts`) |
 | 6 | Tautan internal | Beranda hanya menautkan 3 artikel; indeks blog 12/halaman → artikel lama makin dalam | Artikel lama sulit dirayapi & kehilangan PageRank internal | Bulan 2: halaman hub per klaster (mis. `/panduan/stok-barang`) + blok "artikel pilar" di beranda |
@@ -21,6 +21,31 @@ Yang **sudah baik** (jangan diubah): robots & sitemap (gambar ikut), kanonik, ww
 huruf besar 301, 404 benar, HSTS, schema BlogPosting + Breadcrumb + FAQ otomatis, Organization, feed `/feed.xml`,
 `llms.txt`, IndexNow saat artikel terjadwal tayang, sampul WebP ≤100 KB di R2 dengan srcset, waktu respons
 beranda ±0,23 dtk.
+
+## 1b. Data Search Console (11 Nov – 18 Des 2026, Web)
+
+**Total: 15 klik · 307 impresi · CTR 4,9% · posisi rata-rata 13,7.** Indeks: **34 halaman terindeks** (target bulan 1 ≥30 ✔),
+15 tidak terindeks: 7 `/app/daftar?dari=…` (noindex, memang disengaja), 3 kanonik alternatif, 2 redirect,
+1 404 (`media.sirkopos.com/` — akar domain R2, abaikan), 2 *crawled – currently not indexed*
+(`/blog/contoh-buku-hutang-warung`, `/feed.xml`). `http://sirkopos.com/` sempat terindeks → kini 301.
+
+Kueri yang terlihat (sisanya dianonimkan Google karena volume kecil):
+
+| Kueri | Imp | Posisi | Halaman / tindakan |
+|---|---|---|---|
+| sirko | 10 | 5,4 | merek — wajar |
+| aplikasi kasbon · kasbonan | 4 · 1 | 40,8 · 1,0 | `/aplikasi-kasbon` → judul kini diawali "Aplikasi Kasbon Gratis" |
+| aplikasi kasir (untuk) toko sembako · toko kelontong · aplikasi toko kelontong · software warung sembako gratis | 3+2+2+1+1 | 20–99 | `/blog/aplikasi-kasir-toko-sembako`, `/aplikasi-kasir-warung` — perkuat bulan 2 (tautan internal, data) |
+| aplikasi kasir untuk pc · software kasir gratis untuk pc · download software kasir gratis untuk pc · free download aplikasi kasir offline pc · aplikasi kasir pc free · download aplikasi kasir (toko) gratis (pc) · software kasir pc · aplikasi toko gratis untuk pc | 15 total | 14–98 | **Permintaan "PC" nyata** → `/aplikasi-kasir-laptop` kini diarahkan ke "PC & laptop, tanpa download" (judul, H2, FAQ download & offline) |
+| ppob · warung pulsa | 2 · 1 | 120 · 58 | kata umum, belum target |
+| harga token listrik di warung | 1 | 1,0 | `/blog/untung-jualan-token-listrik-di-warung` |
+| cara menampilkan web di layar utama hp | 1 | 10 | `/blog/cara-pasang-sirko-tanpa-play-store` → meta_title kini memuat "HP Android & iPhone" |
+| pembiayaan modal kerja persediaan barang warung sembako | 1 | 57 | `/blog/modal-buka-warung-sembako` |
+
+Halaman dengan impresi tapi 0 klik di posisi 5–8 (kandidat perbaikan judul setelah datanya cukup, ±4 minggu lagi):
+`/blog/cara-pasang-sirko-tanpa-play-store` (57 imp, pos 7,5), `/blog/untung-jualan-token-listrik-di-warung` (41, 5,6),
+`/blog/cara-menentukan-harga-jual-barang-warung` (30, 6,2), `/blog/qasir-vs-kasir-pintar` (22, 7,0).
+Klik datang dari beranda (9), `/aplikasi-kasir-laptop` (2), `/syarat-ketentuan` (2), `/aplikasi-kasir-gratis` (1), `/tentang` (1).
 
 ## 2. Strategi kata kunci batch Desember
 

@@ -1,14 +1,14 @@
 ---
 kind: page
 slug: aplikasi-kasbon
-title: Aplikasi Catatan Hutang Pelanggan untuk Warung dan Toko
-meta_title: Aplikasi Catatan Hutang Pelanggan & Kasbon | Sirko
+title: Aplikasi Kasbon Gratis untuk Catatan Hutang Pelanggan Warung
+meta_title: "Aplikasi Kasbon Gratis: Catatan Hutang Pelanggan | Sirko"
 meta_description: "Aplikasi catatan hutang pelanggan untuk warung: catat kasbon saat transaksi, terima cicilan, lihat siapa yang belum lunas. Gratis, coba Sirko."
 focus_keyword: aplikasi catatan hutang pelanggan
 excerpt: Pindahkan buku kasbon ke HP. Sirko mencatat hutang pelanggan langsung dari transaksi, menerima cicilan, dan menampilkan siapa saja yang belum lunas.
 published_at: 2026-11-11T08:00:00+07:00
 ---
-Sirko adalah aplikasi catatan hutang pelanggan yang menyatu dengan kasir toko Anda. Saat pelanggan ngutang, kasbon dicatat langsung di transaksi itu juga, sehingga tidak ada lagi catatan yang terselip di buku atau terlupa. Singkatnya: **buku kasbon pindah ke HP.**
+Sirko adalah aplikasi kasbon dan catatan hutang pelanggan yang menyatu dengan kasir toko Anda. Saat pelanggan ngutang, kasbon dicatat langsung di transaksi itu juga, sehingga tidak ada lagi catatan yang terselip di buku atau terlupa. Singkatnya: **buku kasbon pindah ke HP.**
 
 ![Daftar kasbon pelanggan di Sirko berisi total piutang dan sisa utang tiap pelanggan](/img/app/03-kasbon.webp#w=720&h=1280)
 *Daftar kasbon: total piutang dan sisa utang setiap pelanggan dalam satu layar.*

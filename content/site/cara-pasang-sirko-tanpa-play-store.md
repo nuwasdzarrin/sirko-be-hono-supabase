@@ -2,7 +2,7 @@
 kind: post
 slug: cara-pasang-sirko-tanpa-play-store
 title: Cara Pasang Sirko di HP Tanpa Play Store (Tambah ke Layar Utama)
-meta_title: "Cara Menambahkan Web ke Layar Utama Android: Pasang Sirko"
+meta_title: Cara Menambahkan Web ke Layar Utama HP Android & iPhone
 meta_description: Cara menambahkan web ke layar utama Android, iPhone, dan laptop agar Sirko terbuka seperti aplikasi tanpa Play Store, plus solusi ikon, kamera, dan data.
 focus_keyword: cara menambahkan web ke layar utama android
 excerpt: Panduan langkah demi langkah memasang Sirko di layar utama HP Android, iPhone, dan laptop tanpa Play Store, plus cara pakai tanpa internet dan solusi masalah yang sering muncul.
