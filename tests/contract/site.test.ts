@@ -189,6 +189,10 @@ suite('Website publik & CMS', () => {
     const www = await get('/blog?halaman=1', { host: 'www.sirkopos.com' });
     expect(www.status).toBe(301);
     expect(www.headers.get('location')).toBe(`${SITE}/blog?halaman=1`);
+    const http = await get('/blog?halaman=1', { host: 'sirkopos.com', 'x-forwarded-proto': 'http' });
+    expect(http.status).toBe(301);
+    expect(http.headers.get('location')).toBe(`${SITE}/blog?halaman=1`);
+    expect((await get('/blog', { host: 'sirkopos.com', 'x-forwarded-proto': 'https' })).status).toBe(200);
     const slash = await get('/blog/');
     expect(slash.status).toBe(301);
     expect(slash.headers.get('location')).toBe('/blog');

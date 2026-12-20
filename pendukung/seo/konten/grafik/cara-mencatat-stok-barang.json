@@ -1,0 +1,11 @@
+{
+  "slug": "cara-mencatat-stok-barang",
+  "type": "bar",
+  "title": "Sisa stok mi goreng per hari di kartu stok",
+  "subtitle": "Sisa akhir hari dalam bungkus; stok minimum 36 bungkus, kulakan 80 bungkus pada 3 Des",
+  "unit": "",
+  "labels": ["1 Des", "2 Des", "3 Des", "4 Des", "5 Des", "6 Des", "7 Des"],
+  "values": [46, 34, 103, 90, 73, 55, 42],
+  "highlight": 1,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

@@ -38,6 +38,10 @@ siteRoutes.use('*', async (c, next) => {
   const primary = siteHost();
   const bare = host.replace(/:\d+$/, '');
   const url = new URL(c.req.url);
+  // http:// di belakang proxy (Cloudflare) → 301 ke https kanonik (cegah konten ganda http/https).
+  if (c.req.header('x-forwarded-proto') === 'http' && !isLocal(host) && host !== '' && ['GET', 'HEAD'].includes(c.req.method)) {
+    return c.redirect(siteUrl(url.pathname + url.search), 301);
+  }
   if (bare === `www.${primary}` || (env.SITE_FORCE_HOST && bare !== primary && !isLocal(host) && host !== '')) {
     return c.redirect(siteUrl(url.pathname + url.search), 301);
   }
@@ -121,16 +125,16 @@ siteRoutes.get('/robots.txt', (c) => {
 siteRoutes.get('/sitemap.xml', async (c) => {
   const all = (await site.liveAll()).filter((p) => !p.noindex);
   const posts = all.filter((p) => p.kind === 'post');
-  const newest = Math.max(0, ...all.map((p) => p.updatedAt));
+  const newest = Math.max(0, ...all.map(site.modifiedOf));
   const cats = await site.liveCategories();
   const urls: Array<{ loc: string; lastmod?: number; img?: string }> = [
     { loc: siteUrl('/'), lastmod: newest || undefined },
-    ...(posts.length ? [{ loc: siteUrl('/blog'), lastmod: Math.max(...posts.map((p) => p.updatedAt)) }] : []),
+    ...(posts.length ? [{ loc: siteUrl('/blog'), lastmod: Math.max(...posts.map(site.modifiedOf)) }] : []),
     ...cats.map((k) => ({ loc: siteUrl(`/blog/kategori/${k.slug}`) })),
     { loc: siteUrl('/kontak') },
     { loc: siteUrl('/hapus-akun') },
     ...liveTools().map((t) => ({ loc: siteUrl(t.path), lastmod: t.releaseAt })),
-    ...all.map((p) => ({ loc: siteUrl(site.pathOf(p)), lastmod: p.updatedAt, img: p.coverUrl ?? undefined })),
+    ...all.map((p) => ({ loc: siteUrl(site.pathOf(p)), lastmod: site.modifiedOf(p), img: p.coverUrl ?? undefined })),
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">

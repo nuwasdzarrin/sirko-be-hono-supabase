@@ -1,6 +1,6 @@
 import { escAttr, escHtml, renderMarkdown, slugify, type Rendered } from './markdown.js';
 import { signupUrl, tagSignupLinks, breadcrumbsHtml, renderPage, siteHost, siteUrl, ORG_ID, type Crumb } from './layout.js';
-import { pathOf, type SitePost } from '../services/site.service.js';
+import { modifiedOf, pathOf, type SitePost } from '../services/site.service.js';
 
 /** Halaman publik selain beranda: daftar blog, kategori, artikel, halaman, 404. */
 
@@ -113,7 +113,7 @@ ${related.length ? `<section class="related" aria-labelledby="terkait" style="pa
     crumbs,
     preload: p.coverUrl ?? undefined,
     preloadSrcset: p.coverUrl ? (coverSrcset(p.coverUrl) ?? undefined) : undefined,
-    article: { publishedAt: published, modifiedAt: p.updatedAt, section: p.category || undefined, tags: p.tags },
+    article: { publishedAt: published, modifiedAt: modifiedOf(p), section: p.category || undefined, tags: p.tags },
     jsonLd: [
       {
         '@type': 'BlogPosting',
@@ -122,7 +122,7 @@ ${related.length ? `<section class="related" aria-labelledby="terkait" style="pa
         description: descOf(p, r),
         image: [image],
         datePublished: isoDate(published),
-        dateModified: isoDate(p.updatedAt),
+        dateModified: isoDate(modifiedOf(p)),
         author: { '@type': 'Organization', name: p.author, url: siteUrl('/tentang'), parentOrganization: { '@id': ORG_ID() } },
         publisher: { '@id': ORG_ID() },
         mainEntityOfPage: { '@type': 'WebPage', '@id': siteUrl(path) },
@@ -145,7 +145,7 @@ export function renderStaticPage(p: SitePost, opts: { preview?: boolean } = {}):
 <main id="isi"><div class="wrap"><article class="doc">
   ${breadcrumbsHtml(crumbs)}
   <header class="doc-head"><h1>${escHtml(p.title)}</h1>
-    <div class="doc-meta"><span>Diperbarui <time datetime="${isoDate(p.updatedAt)}">${fmtDate(p.updatedAt)}</time></span></div>
+    <div class="doc-meta"><span>Diperbarui <time datetime="${isoDate(modifiedOf(p))}">${fmtDate(modifiedOf(p))}</time></span></div>
   </header>
   ${p.coverUrl ? `<figure class="cover">${coverImg(p.coverUrl, p.coverAlt || p.title, { lcp: true, sizes: '(max-width:800px) 92vw, 760px' })}</figure>` : ''}
   ${toc(r)}
@@ -172,7 +172,7 @@ export function renderStaticPage(p: SitePost, opts: { preview?: boolean } = {}):
         name: p.title,
         description: descOf(p, r),
         inLanguage: 'id-ID',
-        dateModified: isoDate(p.updatedAt),
+        dateModified: isoDate(modifiedOf(p)),
         isPartOf: { '@id': siteUrl('/#website') },
         publisher: { '@id': ORG_ID() },
       },

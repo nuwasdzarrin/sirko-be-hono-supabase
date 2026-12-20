@@ -1,0 +1,11 @@
+{
+  "slug": "cara-menjadi-agen-ppob",
+  "type": "bar",
+  "title": "Untung PPOB sebulan per produk (ilustrasi)",
+  "subtitle": "15 transaksi per hari, untung Rp2.000 per transaksi, 30 hari",
+  "unit": "Rp",
+  "labels": ["Pulsa (8/hari)", "Paket data (4/hari)", "Token listrik (3/hari)", "Total"],
+  "values": [480000, 240000, 180000, 900000],
+  "highlight": 3,
+  "note": "Ilustrasi warung contoh, bukan data nyata. Harga modal dan untung berbeda tiap penyedia."
+}

@@ -43,6 +43,8 @@ export const pathOf = (p: Pick<SitePost, 'kind' | 'slug'>) => (p.kind === 'post'
 
 export const isLive = (p: Pick<SitePost, 'status' | 'publishedAt'>, now = nowMs()) =>
   p.status === 'published' && p.publishedAt != null && p.publishedAt <= now;
+/** Tanggal ubah untuk schema/sitemap: tak pernah lebih awal dari tanggal terbit (konten terjadwal). */
+export const modifiedOf = (p: Pick<SitePost, 'updatedAt' | 'publishedAt'>) => Math.max(p.updatedAt, p.publishedAt ?? 0);
 
 const toPost = (r: Row): SitePost => ({
   id: r.id as string,

@@ -1,0 +1,11 @@
+{
+  "slug": "omzet-warung-sembako-per-hari",
+  "type": "bar",
+  "title": "Omzet warung sembako naik-turun dalam seminggu",
+  "subtitle": "Contoh omzet harian warung ukuran sedang, rata-rata Rp1,2 juta per hari",
+  "unit": "Rp",
+  "labels": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"],
+  "values": [1050000, 1000000, 1100000, 1150000, 1250000, 1400000, 1450000],
+  "highlight": 6,
+  "note": "Ilustrasi warung contoh, bukan data nyata. Total seminggu Rp8,4 juta."
+}

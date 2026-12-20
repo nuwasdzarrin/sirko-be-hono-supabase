@@ -1,0 +1,11 @@
+{
+  "slug": "cara-mencegah-kecurangan-karyawan-toko",
+  "type": "bar",
+  "title": "Kekurangan uang laci per shift, Senin–Kamis",
+  "subtitle": "Shift pagi hampir selalu pas; shift sore selalu kurang dan makin besar",
+  "unit": "Rp",
+  "labels": ["Sen pagi", "Sen sore", "Sel pagi", "Sel sore", "Rab pagi", "Rab sore", "Kam pagi", "Kam sore"],
+  "values": [0, 2000, 0, 15000, 1000, 20000, 0, 25000],
+  "highlight": 7,
+  "note": "Ilustrasi toko contoh dengan dua penjaga, bukan data nyata."
+}

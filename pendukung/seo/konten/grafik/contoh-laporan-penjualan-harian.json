@@ -1,0 +1,11 @@
+{
+  "slug": "contoh-laporan-penjualan-harian",
+  "type": "bar",
+  "title": "Omzet per jam dalam satu hari di toko sembako",
+  "subtitle": "Total Rp2.530.000 dari 72 transaksi, Sabtu. Puncak pagi dan sore.",
+  "unit": "Rp",
+  "labels": ["06–08", "08–10", "10–12", "12–14", "14–16", "16–18", "18–20", "20–21"],
+  "values": [310000, 420000, 260000, 180000, 230000, 520000, 450000, 160000],
+  "highlight": 5,
+  "note": "Ilustrasi toko sembako contoh, bukan data nyata."
+}

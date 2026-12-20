@@ -1,0 +1,11 @@
+{
+  "slug": "cara-mencari-supplier-sembako",
+  "type": "bar",
+  "title": "Biaya kulakan sebenarnya setelah ongkos",
+  "subtitle": "Daftar belanja yang sama dari empat jenis pemasok (harga barang + ongkos)",
+  "unit": "Rp",
+  "labels": ["Sales distributor", "Grosir pasar", "Aplikasi grosir", "Grosir dekat rumah"],
+  "values": [2060000, 2035000, 2040000, 2090000],
+  "highlight": 1,
+  "note": "Ilustrasi warung contoh, bukan harga nyata."
+}

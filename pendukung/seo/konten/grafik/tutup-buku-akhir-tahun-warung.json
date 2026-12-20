@@ -1,0 +1,11 @@
+{
+  "slug": "tutup-buku-akhir-tahun-warung",
+  "type": "bar",
+  "title": "Rekap setahun warung: dari penjualan ke laba bersih",
+  "subtitle": "Contoh hasil tutup buku warung sembako ukuran sedang, 1 Januari–31 Desember",
+  "unit": "Rp",
+  "labels": ["Penjualan", "Modal barang terjual", "Laba kotor", "Biaya operasional", "Laba bersih", "Diambil pemilik"],
+  "values": [438000000, 385440000, 52560000, 12000000, 40560000, 36000000],
+  "highlight": 4,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}
