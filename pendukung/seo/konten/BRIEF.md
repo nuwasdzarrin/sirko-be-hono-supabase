@@ -66,7 +66,7 @@ published_at: <YYYY-MM-DD>T08:00:00+07:00                               # dari j
 - Panjang: artikel **1.200–2.000 kata**. Landing **800–1.300 kata**. Lebih panjang hanya bila memang lebih
   berguna.
 - Heading isi dimulai `##` (H1 = title). Kata kunci fokus muncul di paragraf pertama dan minimal satu `##`.
-- Tabel Markdown (GFM) boleh dan dianjurkan. Gambar di isi: jangan (sampul saja).
+- Tabel Markdown (GFM) boleh dan dianjurkan. Gambar di isi: sejak batch Desember 2026 boleh **1 grafik** per artikel (format & cara di `BRIEF-DESEMBER.md`); foto/ilustrasi lain tetap jangan.
 - Wajib diakhiri `## Tanya jawab` dengan 3–5 `###` pertanyaan + paragraf jawaban (→ schema FAQ otomatis).
 - Kalimat penutup = ajakan ke web app.
 

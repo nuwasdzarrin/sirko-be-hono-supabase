@@ -1,0 +1,11 @@
+{
+  "slug": "cara-mengelola-barang-kadaluarsa",
+  "type": "hbar",
+  "title": "Kerugian barang kedaluwarsa dalam sebulan",
+  "subtitle": "Jumlah terbuang × harga modal per barang; total Rp231.000 per bulan",
+  "unit": "Rp",
+  "labels": ["Roti tawar", "Susu UHT 125 ml", "Roti manis kemasan", "Biskuit kemasan kecil", "Minuman susu fermentasi", "Saus sambal botol kecil"],
+  "values": [75000, 54000, 36000, 30000, 20000, 16000],
+  "highlight": 0,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

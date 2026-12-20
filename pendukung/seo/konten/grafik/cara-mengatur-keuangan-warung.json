@@ -1,0 +1,11 @@
+{
+  "slug": "cara-mengatur-keuangan-warung",
+  "type": "hbar",
+  "title": "Ke mana omzet Rp1,5 juta sehari?",
+  "subtitle": "Contoh pembagian omzet harian warung sembako ke pos-pos uang",
+  "unit": "Rp",
+  "labels": ["Uang kulakan (85% omzet)", "Gaji pemilik", "Tambah modal/stok", "Biaya harian", "Tabungan biaya besar", "Dana darurat"],
+  "values": [1275000, 100000, 40000, 30000, 30000, 25000],
+  "highlight": 0,
+  "note": "Ilustrasi warung contoh (untung rata-rata 15% dari harga jual), bukan data nyata."
+}

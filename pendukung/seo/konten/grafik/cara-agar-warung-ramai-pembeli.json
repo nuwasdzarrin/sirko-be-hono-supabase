@@ -1,0 +1,11 @@
+{
+  "slug": "cara-agar-warung-ramai-pembeli",
+  "type": "bar",
+  "title": "Omzet harian bila transaksi & belanja naik 10%",
+  "subtitle": "Omzet = jumlah transaksi × rata-rata belanja; awal 60 transaksi × Rp25.000",
+  "unit": "Rp",
+  "labels": ["Awal", "Transaksi +10%", "Rata-rata belanja +10%", "Keduanya +10%"],
+  "values": [1500000, 1650000, 1650000, 1815000],
+  "highlight": 3,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}
