@@ -40,23 +40,12 @@ export function LainnyaPage() {
     <div class="m-more">
       <div class="m-card m-tile">
         <span class="m-avatar">{(u()?.name ?? '?').trim().charAt(0).toUpperCase()}</span>
-        <span class="m-tile-text"><b>{u()?.name}</b><span>Masuk sebagai {owner() ? 'owner' : u()?.role}</span></span>
+        <span class="m-tile-text"><b>{u()?.name}</b><span>Masuk sebagai {owner() ? 'pemilik' : u()?.role}</span></span>
       </div>
       <div class="m-card m-store">
         <span class="m-tile-text"><span class="small mut">Toko</span><b>{activeStore()?.name}</b></span>
         <PlanBadge href={owner() ? '/langganan' : undefined} size="md" />
       </div>
-      <For each={OWNER.filter((i) => allowed(i, can, owner()))}>
-        {(i) => (
-          <CardTile
-            href={i.path}
-            icon={i.icon}
-            title={i.label}
-            sub={i.path === '/langganan' && juraganActive() ? 'Aktif — lihat atau perpanjang' : i.sub ?? ''}
-          />
-        )}
-      </For>
-
       <div class="m-grid">
         <For each={MORE.filter((i) => allowed(i, can, owner()))}>
           {(i) => (
@@ -67,6 +56,17 @@ export function LainnyaPage() {
           )}
         </For>
       </div>
+
+      <For each={OWNER.filter((i) => allowed(i, can, owner()))}>
+        {(i) => (
+          <CardTile
+            href={i.path}
+            icon={i.icon}
+            title={i.label}
+            sub={i.path === '/langganan' && juraganActive() ? 'Aktif — lihat atau perpanjang' : i.sub ?? ''}
+          />
+        )}
+      </For>
 
       <CardTile href="/kontak" icon="supportAgent" title="Hubungi Bantuan" sub="Chat WhatsApp Layanan Admin Sirko" external />
 

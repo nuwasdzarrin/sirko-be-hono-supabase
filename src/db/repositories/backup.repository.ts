@@ -90,6 +90,56 @@ export class BackupRepository extends TenantRepository {
   /** UPSERT LWW batch (mutable). Kembalikan id yang benar-benar diterapkan. */
   async upsertLww(table: BackupTable, rows: Record<string, unknown>[]): Promise<UpsertResult> {
     if (rows.length === 0) return { appliedIds: new Set() };
+    if (table.wire === 'app_settings') {
+      const merged = await this.mergeSettingsByKey(rows);
+      const rest = merged.rest.length ? await this.upsertRows(table, merged.rest) : new Set<string>();
+      return { appliedIds: new Set([...merged.appliedIds, ...rest]) };
+    }
+    return { appliedIds: await this.upsertRows(table, rows) };
+  }
+
+  /**
+   * Pengaturan unik per (toko, key), tetapi tiap perangkat membuat id-nya sendiri. Dua perangkat yang
+   * menyetel key sama sebelum saling sinkron dulu melanggar `uq_app_settings_key` → SELURUH push gagal
+   * 500 dan penjualan perangkat itu tak pernah terkirim. Di sini key yang sudah ada digabung (LWW) ke
+   * baris lama; perangkat menerima id lama itu lewat pull.
+   */
+  private async mergeSettingsByKey(rows: Record<string, unknown>[]): Promise<{ appliedIds: Set<string>; rest: Record<string, unknown>[] }> {
+    const appliedIds = new Set<string>();
+    const isLive = (r: Record<string, unknown>) => r.deletedAt == null && typeof r.key === 'string';
+    // Batch yang sama memuat key ganda → yang terbaru menang.
+    const newest = new Map<string, Record<string, unknown>>();
+    for (const r of rows) {
+      if (!isLive(r)) continue;
+      const cur = newest.get(r.key as string);
+      if (!cur || Number(r.updatedAt) > Number(cur.updatedAt)) newest.set(r.key as string, r);
+    }
+    const candidates = rows.filter((r) => !isLive(r) || newest.get(r.key as string) === r);
+    const keys = [...newest.keys()];
+    if (!keys.length) return { appliedIds, rest: candidates };
+    const existing = await this.sql.unsafe<{ id: string; key: string }[]>(
+      `SELECT id, key FROM app_settings WHERE business_id = $1 AND key = ANY($2::text[]) AND deleted_at IS NULL FOR UPDATE`,
+      [this.businessId, keys] as never[],
+    );
+    const idOf = new Map(existing.map((e) => [e.key, e.id]));
+    const rest: Record<string, unknown>[] = [];
+    for (const r of candidates) {
+      const id = isLive(r) ? idOf.get(r.key as string) : undefined;
+      if (!id || id === r.id) {
+        rest.push(r);
+        continue;
+      }
+      const done = await this.sql.unsafe<{ id: string }[]>(
+        `UPDATE app_settings SET value = $1, updated_at = $2, server_updated_at = now()
+         WHERE id = $3 AND business_id = $4 AND $2 > updated_at RETURNING id`,
+        [r.value ?? null, r.updatedAt, id, this.businessId] as never[],
+      );
+      if (done.length) appliedIds.add(r.id as string);
+    }
+    return { appliedIds, rest };
+  }
+
+  private async upsertRows(table: BackupTable, rows: Record<string, unknown>[]): Promise<Set<string>> {
     const physCols = physicalColumns(table);
     const colList = physCols.map((c) => q(c.db)).join(',');
 
@@ -120,7 +170,7 @@ export class BackupRepository extends TenantRepository {
       RETURNING id
     `;
     const applied = await this.sql.unsafe<{ id: string }[]>(text, params as never[]);
-    return { appliedIds: new Set(applied.map((r) => r.id)) };
+    return new Set(applied.map((r) => r.id));
   }
 
   /**

@@ -76,12 +76,11 @@ export function KatalogPage() {
 
   const syncAll = async () => {
     if (!online()) return say('Tidak ada internet.', 'warn');
-    say('Mulai sync katalog di latar belakang…');
     try {
       const n = await syncCatalog();
-      say(`Sync katalog selesai: ${n} produk diperbarui`);
+      say(`Katalog sudah terbaru (${n} produk diperbarui)`);
     } catch (e) {
-      say(`Sync gagal: ${errText(e)}`, 'err');
+      say(`Gagal memperbarui: ${errText(e)}`, 'err');
     }
   };
   // Seperti aplikasi yang membawa katalog bawaan: cache kosong + online → isi otomatis sekali.
@@ -105,22 +104,22 @@ export function KatalogPage() {
   return (
     <div class="katalog">
       <div class="page-actions">
-        <button class="m-icon-btn" title="Usulan Saya" onClick={() => nav('/katalog/usulan')}><Icon name="inbox" /></button>
-        <button class="m-icon-btn" title="Sync katalog" disabled={syncing()} onClick={() => void syncAll()}>
-          <Show when={!syncing()} fallback={<span class="spin" />}><Icon name="sync" /></Show>
+        <button class="btn" onClick={() => nav('/katalog/usulan')}><Icon name="inbox" size={18} />Usulan saya</button>
+        <button class="btn" disabled={syncing()} onClick={() => void syncAll()}>
+          <Show when={!syncing()} fallback={<span class="spin" />}><Icon name="sync" size={18} /></Show>Perbarui katalog
         </button>
       </div>
       <div class="m-tabs">
-        <button class={tab() === 'cache' ? 'on' : ''} onClick={() => setTab('cache')}>Cache</button>
-        <button class={tab() === 'online' ? 'on' : ''} onClick={() => setTab('online')}>Online</button>
+        <button class={tab() === 'cache' ? 'on' : ''} onClick={() => setTab('cache')}>Tersimpan di sini</button>
+        <button class={tab() === 'online' ? 'on' : ''} onClick={() => setTab('online')}>Cari online</button>
       </div>
-      <p class="info-strip">Daftar katalog produk umum milik Sirko — referensi bersama, bukan produk tokomu. Kamu bisa cari via teks atau scan barcode.</p>
+      <p class="info-strip">Daftar barang umum dari Sirko untuk mengisi nama & barcode lebih cepat. Ini bukan daftar produk tokomu.</p>
       <Show when={syncing()}>
-        <div class="sync-banner"><Icon name="sync" size={20} />Sedang sync katalog… {syncProcessed()} produk</div>
+        <div class="sync-banner"><Icon name="sync" size={20} />Memperbarui katalog… {syncProcessed()} produk. Anda bisa lanjut memakai aplikasi.</div>
       </Show>
       <form class="m-toolbar" onSubmit={(e) => { e.preventDefault(); if (tab() === 'online') void runOnline(); }}>
         <div class="search-wrap">
-          <input class="pos-search" enterkeyhint="search" placeholder="Cari nama / merek / barcode…" value={q()} onInput={(e) => setQ(e.currentTarget.value.trimStart())} />
+          <input class="pos-search" enterkeyhint="search" aria-label="Cari nama / merek / barcode…" placeholder="Cari nama / merek / barcode…" value={q()} onInput={(e) => setQ(e.currentTarget.value.trimStart())} />
           <Show when={q()}><button type="button" class="m-icon-btn sm clear" title="Hapus" onClick={() => setQ('')}><Icon name="close" size={18} /></button></Show>
         </div>
         <ScanButton class="tonal" title="Scan barcode" onCode={(c) => void onScan(c)} />
@@ -128,7 +127,7 @@ export function KatalogPage() {
 
       <Show when={tab() === 'cache'}>
         <div class="m-list">
-          <For each={cached() ?? []} fallback={<Show when={!cached.loading}><div class="m-empty"><Icon name="inventory2" size={56} /><span>Tak ada produk di cache untuk pencarian ini.</span></div></Show>}>
+          <For each={cached() ?? []} fallback={<Show when={!cached.loading}><div class="m-empty"><Icon name="inventory2" size={56} /><span>{syncing() ? 'Sedang mengambil daftar barang…' : q() ? 'Tidak ada barang yang cocok. Coba tab "Cari online".' : 'Daftar masih kosong. Ketuk "Perbarui katalog".'}</span></div></Show>}>
             {(i) => (
               <div class="m-row">
                 <CatalogThumb url={i.photoUrl} />
@@ -136,7 +135,7 @@ export function KatalogPage() {
                   <span class="m-row-title">{i.name}</span>
                   <span class="m-row-sub">{subtitle(i, false) || '—'}</span>
                 </span>
-                <button class="m-icon-btn" title="Sync produk ini" onClick={() => void syncOne(i)}><Icon name="sync" /></button>
+                <button class="m-icon-btn" title="Perbarui data barang ini" onClick={() => void syncOne(i)}><Icon name="sync" /></button>
               </div>
             )}
           </For>
@@ -155,7 +154,7 @@ export function KatalogPage() {
           }
         >
           <Show when={online_().error && !online_().items.length}><div class="m-empty"><Icon name="warningAmber" size={56} /><span>Gagal: {online_().error}</span></div></Show>
-          <Show when={online_().searched && !online_().loading && !online_().error && !online_().items.length}><div class="m-empty"><Icon name="search" size={56} /><span>Tak ada hasil online.</span></div></Show>
+          <Show when={online_().searched && !online_().loading && !online_().error && !online_().items.length}><div class="m-empty"><Icon name="search" size={56} /><span>Tidak ada hasil.</span></div></Show>
           <div class="m-list">
             <For each={online_().items}>
               {(i) => (
@@ -179,7 +178,7 @@ export function KatalogPage() {
       </Show>
 
       <button class="m-fab cat-fab" onClick={() => (online() ? setForm({ existing: null }) : say('Usulan butuh internet.', 'warn'))}>
-        <Icon name="addAPhoto" />Usulkan
+        <Icon name="addAPhoto" />Usulkan barang
       </button>
       <Show when={form()}>
         {(f) => <ContributionDialog existing={f().existing} onClose={() => setForm(null)} onSent={() => { setForm(null); say('Usulan terkirim — menunggu review admin. Cek di "Usulan Saya".'); }} />}

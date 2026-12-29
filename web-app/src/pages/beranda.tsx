@@ -1,4 +1,5 @@
-import { createMemo, createResource, createSignal, For, Show } from 'solid-js';
+import { fmtDate } from '../lib/format';
+import { createMemo, createResource, createSignal, For, onCleanup, Show } from 'solid-js';
 import { useNavigate } from '@solidjs/router';
 import { Icon, type IconName } from '../ui/icon';
 import { buildReport, makeRange, type Preset, type ReportBundle } from '../finance/report';
@@ -21,7 +22,7 @@ interface Shortcut {
 }
 
 const SHORTCUTS: Shortcut[] = [
-  { label: 'Buka Shift', icon: 'playCircle', to: '/shift', show: () => !user()?.isOwner && can('transactionList') },
+  { label: 'Shift Kasir', icon: 'schedule', to: '/shift', show: () => can('transactionList') },
   { label: 'Riwayat Transaksi', icon: 'receiptLong', to: '/transaksi', show: () => can('transactionList') },
   { label: 'Stok Masuk', icon: 'moveToInbox', to: '/produk?aksi=stok-masuk', show: () => can('productManagement') },
   { label: 'Tambah Produk', icon: 'addBox', to: '/produk/baru', show: () => can('addProduct') },
@@ -33,7 +34,7 @@ const SHORTCUTS: Shortcut[] = [
 ];
 
 const PRESETS: Array<[Preset, string]> = [['today', 'Hari ini'], ['last7', '7 hari'], ['last30', '30 hari'], ['thisMonth', 'Bulan ini']];
-const dmy = (ms: number) => new Date(ms).toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const dmy = fmtDate;
 const toInput = (ms: number) => {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -114,13 +115,29 @@ function Metric(props: { icon: IconName; label: string; value: string; sub: stri
   );
 }
 
+/** Puncak sumbu yang habis dibagi empat garis bulat (100rb, 200rb, …). */
+const niceTop = (max: number) => {
+  if (max <= 0) return 4;
+  const raw = max / 4;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  return 4 * p * [1, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10].find((m) => m * p >= raw)!;
+};
+
 /** Grafik garis omzet harian (setara RevenueLineChart fl_chart): garis lengkung primary + area 12%. */
-function RevenueChart(props: { daily: ReportBundle['daily'] }) {
-  const W = 360, H = 200, L = 44, B = 24, T = 8, R = 8;
+function RevenueChart(props: { daily: ReportBundle['daily']; hourly?: boolean }) {
+  const H = 200, L = 44, B = 24, T = 8, R = 16;
+  // Lebar gambar = lebar kotaknya, supaya tulisan sumbu tidak melar.
+  const [w, setW] = createSignal(360);
+  const watch = (el: SVGSVGElement) => {
+    const ro = new ResizeObserver(() => el.clientWidth && setW(el.clientWidth));
+    ro.observe(el);
+    onCleanup(() => ro.disconnect());
+  };
   const pts = createMemo(() => {
     const d = props.daily;
     const max = Math.max(...d.map((x) => x.revenue), 0);
-    const top = max > 0 ? max * 1.15 : 1;
+    const W = w();
+    const top = niceTop(max);
     const step = d.length > 1 ? (W - L - R) / (d.length - 1) : 0;
     return {
       max: top,
@@ -141,16 +158,17 @@ function RevenueChart(props: { daily: ReportBundle['daily'] }) {
   const xLabels = () => {
     const p = pts().list;
     const every = Math.max(1, Math.ceil(p.length / 6));
-    return p.filter((_, i) => i % every === 0 || i === p.length - 1);
+    // Label terakhir hanya bila tidak bertumpuk dengan label sebelumnya.
+    return p.filter((_, i) => i % every === 0 || (i === p.length - 1 && i % every > every / 2));
   };
   const empty = () => props.daily.every((x) => x.revenue === 0);
   return (
     <Show when={!empty()} fallback={<div class="m-chart-empty">Belum ada data omzet.</div>}>
-      <svg class="m-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Grafik omzet harian">
+      <svg class="m-chart" ref={watch} viewBox={`0 0 ${w()} ${H}`} preserveAspectRatio="none" role="img" aria-label={props.hourly ? 'Grafik omzet per jam' : 'Grafik omzet harian'}>
         <For each={grid()}>
           {(g) => (
             <>
-              <line x1={L} x2={W - R} y1={g.y} y2={g.y} class="m-chart-grid" />
+              <line x1={L} x2={w() - R} y1={g.y} y2={g.y} class="m-chart-grid" />
               <text x={L - 6} y={g.y + 4} class="m-chart-label" text-anchor="end">{compact(g.v)}</text>
             </>
           )}
@@ -161,37 +179,29 @@ function RevenueChart(props: { daily: ReportBundle['daily'] }) {
           <For each={pts().list}>{(p) => <circle cx={p.x} cy={p.y} r="3.5" class="m-chart-dot" />}</For>
         </Show>
         <For each={xLabels()}>
-          {(p) => <text x={p.x} y={H - 6} class="m-chart-label" text-anchor="middle">{`${new Date(p.day).getDate()}/${new Date(p.day).getMonth() + 1}`}</text>}
+          {(p) => <text x={p.x} y={H - 6} class="m-chart-label" text-anchor="middle">{props.hourly ? `${String(new Date(p.day).getHours()).padStart(2, '0')}.00` : `${new Date(p.day).getDate()}/${new Date(p.day).getMonth() + 1}`}</text>}
         </For>
       </svg>
     </Show>
   );
 }
 
-/** Grafik batang produk terlaris (setara TopProductsBarChart): batang primary 18px, nama ≤ 8 huruf. */
+/** Produk terlaris: batang mendatar dengan nama utuh (mudah dibaca di layar mana pun). */
 function TopProducts(props: { items: ReportBundle['productsSold'] }) {
-  const W = 360, H = 220, B = 34, T = 18, L = 8, R = 8;
   const top = () => [...props.items].sort((a, b) => b.qty - a.qty).slice(0, 6);
   const max = () => Math.max(...top().map((x) => x.qty), 1);
-  const slot = () => (W - L - R) / Math.max(top().length, 1);
   return (
     <Show when={top().length} fallback={<div class="m-chart-empty">Belum ada produk terjual.</div>}>
-      <svg class="m-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Produk terlaris">
-        <line x1={L} x2={W - R} y1={H - B} y2={H - B} class="m-chart-grid" />
+      <ol class="top-list">
         <For each={top()}>
-          {(p, i) => {
-            const h = () => ((H - B - T) * p.qty) / max();
-            const cx = () => L + slot() * i() + slot() / 2;
-            return (
-              <>
-                <rect x={cx() - 9} y={H - B - h()} width="18" height={h()} rx="4" class="m-chart-bar" />
-                <text x={cx()} y={H - B - h() - 5} class="m-chart-label" text-anchor="middle">{num(p.qty)}</text>
-                <text x={cx()} y={H - B + 16} class="m-chart-label" text-anchor="middle">{p.name.length > 8 ? `${p.name.slice(0, 8)}…` : p.name}</text>
-              </>
-            );
-          }}
+          {(p) => (
+            <li>
+              <span class="top-name">{p.name}</span><b>{num(p.qty)}</b>
+              <span class="top-bar"><span style={{ width: `${Math.max(3, (p.qty / max()) * 100)}%` }} /></span>
+            </li>
+          )}
         </For>
-      </svg>
+      </ol>
     </Show>
   );
 }
@@ -221,14 +231,14 @@ export function Beranda() {
           <For each={PRESETS}>{([k, l]) => <button class={`chip ${preset() === k ? 'on' : ''}`} onClick={() => setPreset(k)}>{l}</button>}</For>
           <button class={`chip ${preset() === 'custom' ? 'on' : ''}`} onClick={() => setPreset('custom')}>
             <Show when={preset() !== 'custom'}><Icon name="dateRange" size={18} style={{ color: 'var(--m-primary)', 'margin-right': '8px' }} /></Show>
-            Kustom
+            Pilih tanggal
           </button>
         </div>
         <Show when={preset() === 'custom'}>
           <div class="m-daterow">
-            <input type="date" value={toInput(custom().start.getTime())} onChange={(e) => e.currentTarget.value && setCustom({ ...custom(), start: new Date(`${e.currentTarget.value}T00:00`) })} />
+            <input type="date" class="sel" aria-label="Dari tanggal" value={toInput(custom().start.getTime())} onChange={(e) => e.currentTarget.value && setCustom({ ...custom(), start: new Date(`${e.currentTarget.value}T00:00`) })} />
             <span>–</span>
-            <input type="date" value={toInput(custom().end.getTime())} onChange={(e) => e.currentTarget.value && setCustom({ ...custom(), end: new Date(`${e.currentTarget.value}T00:00`) })} />
+            <input type="date" class="sel" aria-label="Sampai tanggal" value={toInput(custom().end.getTime())} onChange={(e) => e.currentTarget.value && setCustom({ ...custom(), end: new Date(`${e.currentTarget.value}T00:00`) })} />
           </div>
         </Show>
         <p class="m-period">Periode: {period()}</p>
@@ -241,15 +251,19 @@ export function Beranda() {
                   <Metric icon="trendingUp" label="Laba" value={rp(r().profit.grossProfit)} sub={`Margin ${r().profit.marginPercent.toLocaleString('id-ID', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}%`} color="var(--m-green)" />
                 </Show>
                 <Metric icon="inventory2" label="Item terjual" value={num(r().sales.itemCount)} sub={`Rata-rata ${rp(r().sales.averageTicket)}/nota`} color="var(--m-primary)" />
-                <Metric icon="schedule" label="Piutang (kredit)" value={rp(r().status.outstanding)} sub={`${r().status.creditCount + r().status.partialCount} nota`} color="var(--m-error)" />
+                <Metric icon="schedule" label="Piutang (kredit)" value={rp(r().status.outstanding)} sub={`${r().status.creditCount + r().status.partialCount} nota`} color={r().status.outstanding ? 'var(--m-error)' : 'var(--m-on-surface)'} />
                 <Show when={can('walletView')}>
                   <Metric icon="wallet" label="Saldo Kas" value={rp(cash())} sub={`${wallets().length} dompet · saat ini`} color="var(--m-primary)" />
                 </Show>
               </div>
               <div class="m-charts">
                 <section class="m-panel">
-                  <h2 class="m-section">Omzet Harian</h2>
-                  <div class="m-chart-wrap"><RevenueChart daily={r().daily} /></div>
+                  <h2 class="m-section">{r().range.days <= 1 ? 'Omzet per Jam' : 'Omzet Harian'}</h2>
+                  <div class="m-chart-wrap">
+                    <Show when={r().daily.length > 1 || r().hourly.length} fallback={<div class="m-chart-empty"><span>Belum ada penjualan di hari ini.</span><button class="btn" onClick={() => setPreset('last7')}>Lihat 7 hari</button></div>}>
+                      <RevenueChart daily={r().range.days <= 1 ? r().hourly : r().daily} hourly={r().range.days <= 1} />
+                    </Show>
+                  </div>
                 </section>
                 <section class="m-panel">
                   <h2 class="m-section">Produk Terlaris</h2>

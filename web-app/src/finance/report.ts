@@ -49,6 +49,8 @@ export interface ReportBundle {
   stockFlow: { qtyByType: Record<string, number>; entryCount: number };
   productsSold: Array<{ productId: string | null; name: string; qty: number; revenue: number; profit: number }>;
   daily: Array<{ day: number; revenue: number; count: number }>;
+  /** Hanya untuk rentang satu hari: omzet per jam, dari sejam sebelum nota pertama s.d. sejam setelah nota terakhir. */
+  hourly: Array<{ day: number; revenue: number; count: number }>;
 }
 
 const n = (v: unknown) => Number(v ?? 0);
@@ -147,6 +149,17 @@ export async function buildReport(db: StoreDb, r: DateRange): Promise<ReportBund
     }
   }
 
+  const hourly: ReportBundle['hourly'] = [];
+  if (r.days <= 1 && txs.length) {
+    const hours = txs.map((t) => new Date(n(t.datetime)).getHours());
+    for (let h = Math.max(0, Math.min(...hours) - 1); h <= Math.min(23, Math.max(...hours) + 1); h++) hourly.push({ day: new Date(r.from).setHours(h, 0, 0, 0), revenue: 0, count: 0 });
+    txs.forEach((t, i) => {
+      const pt = hourly.find((x) => new Date(x.day).getHours() === hours[i])!;
+      pt.revenue += n(t.grandTotal);
+      pt.count++;
+    });
+  }
+
   return {
     range: r,
     sales: { transactionCount: txs.length, grossRevenue, itemCount, averageTicket: txs.length ? Math.floor(grossRevenue / txs.length) : 0 },
@@ -156,6 +169,7 @@ export async function buildReport(db: StoreDb, r: DateRange): Promise<ReportBund
     stockFlow: { qtyByType, entryCount },
     productsSold,
     daily,
+    hourly,
   };
 }
 

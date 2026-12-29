@@ -1,7 +1,7 @@
-import { createMemo, createResource, createSignal, For, Show } from 'solid-js';
+import { createEffect, createMemo, createResource, createSignal, For, Show } from 'solid-js';
 import { A, useLocation, useNavigate } from '@solidjs/router';
 import { Icon } from './icon';
-import { allowed, isActive, MORE, OWNER, pageTitle, TABS, type NavItem } from './nav';
+import { allowed, GROUPS, isActive, RAIL, pageTitle, TABS, type NavItem } from './nav';
 import { ppobStatus } from '../cloud/ppob';
 import { rp } from '../pos/calc';
 import { PlanBadge } from './plan-badge';
@@ -10,7 +10,7 @@ import { activeStore, can, hasFeature, lockToUserPicker, online, sync, syncNow, 
 
 /**
  * Kerangka aplikasi — satu sistem untuk HP & desktop (tata letak adaptif Material 3):
- *  - HP (≤ 860px): app bar + bar turunan "← Judul" + NavigationBar bawah (AppShell Flutter).
+ *  - HP (≤ 700px): app bar + bar turunan "← Judul" + NavigationBar bawah (AppShell Flutter).
  *  - Desktop: navigation drawer (sidebar) berisi menu yang SAMA + app bar judul halaman.
  * Elemen keduanya dirender; CSS memilih yang tampil (theme.css / mobile.css).
  */
@@ -64,45 +64,32 @@ function SyncIcon() {
 
 // ── HP ─────────────────────────────────────────────────────────────────────
 
+/** App bar HP: tab utama = judul tab; halaman di dalamnya = "← Judul" (satu bar saja, tidak bertumpuk). */
 export function MobileAppBar() {
   const nav = useNavigate();
   const path = usePath();
-  const tab = createMemo(() => [...TABS, LAINNYA].find((t) => t.path === tabOf(path())) ?? LAINNYA);
+  const tab = createMemo(() => [...TABS, LAINNYA].find((t) => t.path === path()) ?? null);
   const firstTab = () => TABS.find(ok)?.path ?? '/lainnya';
-  return (
-    <header class="m-appbar">
-      <Show when={isFocusMode(path())}>
-        <button class="m-icon-btn" title="Beranda" onClick={() => nav(firstTab())}><Icon name="home" /></button>
-      </Show>
-      <span class="m-title">{tab().label}</span>
-      <span class="spacer" />
-      <SyncIcon />
-      <NotifBell />
-      <PointsChip />
-    </header>
-  );
-}
-
-/** Bar kedua "← Judul" untuk halaman di bawah tab (seperti layar yang di-push di aplikasi HP). */
-export function MobileSubBar() {
-  const nav = useNavigate();
-  const path = usePath();
-  const sub = createMemo(() => (TABS.some((t) => t.path === path()) || path() === '/lainnya' || path().startsWith('/kasir') || path().startsWith('/laporan') ? null : pageTitle(path())));
   const back = () => {
-    const parent = sub()?.parent;
+    const parent = pageTitle(path())?.parent;
     if (parent) nav(parent);
     else if (history.length > 1) history.back();
     else nav('/lainnya');
   };
   return (
-    <Show when={sub()}>
-      {(s) => (
-        <div class="m-subbar">
-          <button class="m-icon-btn" title="Kembali" onClick={back}><Icon name="arrowBack" /></button>
-          <span class="m-title">{s().title}</span>
-        </div>
-      )}
-    </Show>
+    <header class="m-appbar">
+      <Show
+        when={isFocusMode(path())}
+        fallback={<Show when={!tab()}><button class="m-icon-btn" title="Kembali" aria-label="Kembali" onClick={back}><Icon name="arrowBack" /></button></Show>}
+      >
+        <button class="m-icon-btn" title="Beranda" aria-label="Ke Beranda" onClick={() => nav(firstTab())}><Icon name="home" /></button>
+      </Show>
+      <h1 class="m-title">{tab()?.label ?? pageTitle(path())?.title ?? 'Sirko'}</h1>
+      <span class="spacer" />
+      <SyncIcon />
+      <NotifBell />
+      <PointsChip />
+    </header>
   );
 }
 
@@ -136,9 +123,17 @@ export function useFocusClass() {
 
 // ── Desktop ────────────────────────────────────────────────────────────────
 
-/** Sidebar desktop bisa dibuka/tutup (hamburger) — pilihan diingat di browser ini. */
+/**
+ * Sidebar desktop: lebar (ikon + nama) atau ringkas (rel ikon bernama kecil) lewat hamburger; menu tidak
+ * pernah hilang. Bawaan: ringkas di layar < 1280px supaya isi halaman lega. Pilihan diingat di browser ini.
+ */
 const SIDEBAR_KEY = 'sirko.sidebar';
-const [sidebarOpen, setSidebarOpen] = createSignal(typeof localStorage === 'undefined' || localStorage.getItem(SIDEBAR_KEY) !== 'closed');
+function initialSidebar(): boolean {
+  if (typeof localStorage === 'undefined') return true;
+  const v = localStorage.getItem(SIDEBAR_KEY);
+  return v ? v !== 'closed' : window.innerWidth >= 1280;
+}
+const [sidebarOpen, setSidebarOpen] = createSignal(initialSidebar());
 export { sidebarOpen };
 export function toggleSidebar() {
   const next = !sidebarOpen();
@@ -153,7 +148,7 @@ export function toggleSidebar() {
 function DrawerLink(props: { item: NavItem; path: string }) {
   const on = () => isActive(props.item, props.path);
   return (
-    <A href={props.item.path} class={`d-nav-item ${on() ? 'on' : ''}`} aria-current={on() ? 'page' : undefined} end={props.item.exact}>
+    <A href={props.item.path} class={`d-nav-item ${on() ? 'on' : ''}`} aria-current={on() ? 'page' : undefined} end={props.item.exact} title={sidebarOpen() ? undefined : props.item.label}>
       <Icon name={on() ? props.item.iconOn ?? props.item.icon : props.item.icon} />
       <span>{props.item.label}</span>
     </A>
@@ -164,30 +159,43 @@ function DrawerLink(props: { item: NavItem; path: string }) {
 export function DesktopSidebar(props: { onLogout: () => void }) {
   const nav = useNavigate();
   const path = usePath();
+  let navEl: HTMLElement | undefined;
+  // Menu panjang di layar pendek: halaman yang sedang dibuka selalu terlihat di menu.
+  createEffect(() => {
+    path();
+    if (sidebarOpen()) queueMicrotask(() => navEl?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }));
+  });
   return (
     <aside class="side" id="sidebar">
       <div class="d-brand">
-        <img src="/app/lockup.png" alt="Sirko" />
-        <span>{activeStore()?.name}</span>
+        <Show when={sidebarOpen()} fallback={<img src="/app/icon.svg" alt="Sirko" title={activeStore()?.name} />}>
+          <img src="/app/lockup.png" alt="Sirko" />
+          <span class="d-store">{activeStore()?.name}</span>
+        </Show>
         <PlanBadge href={isOwner() ? '/langganan' : undefined} />
       </div>
-      <nav class="d-nav">
+      <nav class="d-nav" aria-label="Menu" ref={navEl}>
         <For each={TABS.filter(ok)}>{(i) => <DrawerLink item={i} path={path()} />}</For>
-        <Show when={MORE.some(ok)}>
-          <div class="d-nav-head">Lainnya</div>
-          <For each={MORE.filter(ok)}>{(i) => <DrawerLink item={i} path={path()} />}</For>
+        <Show when={!sidebarOpen()}>
+          <For each={RAIL.filter(ok)}>{(i) => <DrawerLink item={i} path={path()} />}</For>
+          <DrawerLink item={LAINNYA} path={[...TABS, ...RAIL].some((t) => isActive(t, path())) ? '' : '/lainnya'} />
         </Show>
-        <Show when={isOwner()}>
-          <div class="d-nav-head">Pemilik</div>
-          <For each={OWNER}>{(i) => <DrawerLink item={i} path={path()} />}</For>
-        </Show>
+        <For each={sidebarOpen() ? GROUPS.filter((g) => g.items.some(ok)) : []}>
+          {(g) => (
+            <>
+              <div class="d-nav-head">{g.title}</div>
+              <For each={g.items.filter(ok)}>{(i) => <DrawerLink item={i} path={path()} />}</For>
+            </>
+          )}
+        </For>
       </nav>
+      <Show when={sidebarOpen()}>
       <div class="grow" />
       <div class="d-user">
         <span class="m-avatar">{(user()?.name ?? '?').trim().charAt(0).toUpperCase()}</span>
         <span class="m-row-text">
           <span class="m-row-title">{user()?.name}</span>
-          <span class="m-row-sub">Masuk sebagai {isOwner() ? 'owner' : user()?.role}</span>
+          <span class="m-row-sub">Masuk sebagai {isOwner() ? 'pemilik' : user()?.role}</span>
         </span>
       </div>
       <Show when={hasFeature('staff')}>
@@ -195,9 +203,10 @@ export function DesktopSidebar(props: { onLogout: () => void }) {
           <Icon name="switchAccount" /><span>Ganti pengguna</span>
         </button>
       </Show>
-      <a class="d-nav-item" href="/kontak" target="_blank" rel="noopener"><Icon name="supportAgent" /><span>Hubungi Bantuan</span></a>
+      <a class="d-nav-item" href="/kontak" target="_blank" rel="noopener"><Icon name="supportAgent" /><span>Bantuan</span></a>
       <Show when={isOwner()}>
         <button class="d-nav-item" onClick={() => props.onLogout()}><Icon name="logout" /><span>Keluar</span></button>
+      </Show>
       </Show>
     </aside>
   );
@@ -225,20 +234,25 @@ function SyncChip() {
 /** App bar desktop: judul halaman (sama dengan aplikasi) + status sinkron + chip Poin. */
 export function DesktopTopBar() {
   const path = usePath();
+  const nav = useNavigate();
+  const kasir = TABS.find((t) => t.path === '/kasir')!;
   return (
     <header class="top">
       <button
         class="m-icon-btn d-menu"
-        title={sidebarOpen() ? 'Tutup menu' : 'Buka menu'}
-        aria-label={sidebarOpen() ? 'Tutup menu' : 'Buka menu'}
+        title={sidebarOpen() ? 'Ringkas menu' : 'Lebarkan menu'}
+        aria-label={sidebarOpen() ? 'Ringkas menu' : 'Lebarkan menu'}
         aria-expanded={sidebarOpen()}
         aria-controls="sidebar"
         onClick={toggleSidebar}
       >
         <Icon name={sidebarOpen() ? 'menuOpen' : 'menu'} />
       </button>
-      <span class="m-title">{pageTitle(path())?.title ?? 'Sirko'}</span>
+      <h1 class="m-title">{pageTitle(path())?.title ?? 'Sirko'}</h1>
       <span class="spacer" />
+      <Show when={!isFocusMode(path()) && ok(kasir)}>
+        <button class="btn tonal d-kasir" onClick={() => nav('/kasir')}><Icon name="pointOfSale" size={20} />Buka Kasir</button>
+      </Show>
       <SyncChip />
       <NotifBell />
       <PointsChip />

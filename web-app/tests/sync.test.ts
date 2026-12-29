@@ -25,6 +25,18 @@ describe('pull', () => {
     expect((await db.t('products').get('c'))!._dirty).toBe(0);
   });
 
+  it('pengaturan dengan key sama dari perangkat lain digabung jadi satu baris', async () => {
+    const set = (id: string, updatedAt: number, value: string, extra = {}): Row => ({ id, updatedAt, deletedAt: null, key: 'receipt_logo', value, ...extra });
+    await db.t('app_settings').put(set('lokal', 100, 'lama', { _dirty: 0 }));
+    await applyPulled(db, { app_settings: [set('server', 200, 'baru')] });
+    expect(await db.t('app_settings').toArray()).toMatchObject([{ id: 'server', value: 'baru', _dirty: 0 }]);
+    // Ubahan lokal yang lebih baru & belum terkirim tidak hilang: pindah ke id server, tetap dirty.
+    await db.t('app_settings').clear();
+    await db.t('app_settings').put(set('lokal2', 300, 'punyaku', { _dirty: 1 }));
+    await applyPulled(db, { app_settings: [set('server', 200, 'baru')] });
+    expect(await db.t('app_settings').toArray()).toMatchObject([{ id: 'server', value: 'punyaku', _dirty: 1 }]);
+  });
+
   it('stok & saldo dihitung ulang dari ledger (tidak ditandai dirty)', async () => {
     await applyPulled(db, {
       products: [prod('p', 1, { stock: 999 })],

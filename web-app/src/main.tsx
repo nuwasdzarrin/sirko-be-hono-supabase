@@ -8,6 +8,8 @@ import { boot, ready, session, user } from './state';
 import { captureSignupSource } from './session/auth';
 import { CreateStorePage, LoginPage, UserPickerPage } from './pages/auth';
 import { DataPage, HomePage, Shell } from './pages/shell';
+import { AskHost } from './ui/ask';
+import { installValidation } from './lib/validate';
 import { LainnyaPage } from './pages/lainnya';
 import { can } from './state';
 import type { Permission } from './lib/permissions';
@@ -93,6 +95,7 @@ function Gate(props: ParentProps) {
 
 function App() {
   return (
+    <>
     <Router base="/app">
       <Route path="/masuk" component={LoginPage} />
       <Route path="/buat-toko" component={CreateStorePage} />
@@ -123,10 +126,13 @@ function App() {
         <Route path="*" component={() => <Navigate href="/" />} />
       </Route>
     </Router>
+    <AskHost />
+    </>
   );
 }
 
 captureSignupSource();
+installValidation();
 void boot();
 render(() => <App />, document.getElementById('root')!);
 

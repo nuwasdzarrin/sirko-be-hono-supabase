@@ -254,7 +254,7 @@ table.list.small td { padding: 6px 8px; }
   .split-detail { position: static; max-height: none; }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 700px) {
   .pos { grid-template-columns: 1fr; height: auto; }
   .pos-cart { border-left: 0; border-top: 1px solid var(--line); }
   .done { grid-template-columns: 1fr; }

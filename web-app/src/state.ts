@@ -228,6 +228,7 @@ export function syncNow(opts: { full?: boolean } = {}): Promise<void> {
   const d = db();
   if (!d || !online()) return refreshPending();
   inflight ??= (async () => {
+    if (!sync.lastAt) await refreshPending(); // kapan terakhir sinkron → banner "Mengambil data" hanya untuk yang benar-benar pertama
     setSync({ running: true, error: '' });
     try {
       await syncOnce(d, (m, p, b) => authed(m, p, b));

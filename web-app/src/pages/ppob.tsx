@@ -1,3 +1,5 @@
+import { fmtWhen } from '../lib/format';
+import { ask } from '../ui/ask';
 import { createMemo, createResource, createSignal, For, onCleanup, Show } from 'solid-js';
 import { useNavigate, useParams } from '@solidjs/router';
 import { ApiError } from '../lib/api';
@@ -8,8 +10,7 @@ import {
   cancelTopup, CATEGORY_LABEL, createTopup, getOrder, getPricing, getTopup, ledgerLabel, listOrders, points, pointsLedger, ppobProducts, savePricing, sellPriceFor,
   type LedgerItem, type PpobCategory, type PpobOrder, type PpobPricing, type Topup,
 } from '../cloud/ppob';
-import { fmtDateTime } from '../pos/receipt';
-import { MoneyInput } from './ui';
+import { Empty, MoneyInput } from './ui';
 import { QrisPay } from '../ui/qris-pay';
 import { refreshBills } from '../cloud/billing';
 import { Icon } from '../ui/icon';
@@ -79,34 +80,30 @@ function OrdersTab() {
   };
   return (
     <>
-      <div class="row-btns" style={{ margin: '10px 0' }}><span class="spacer" /><button class="btn sm" disabled={loading()} onClick={() => void load()}>Muat ulang</button></div>
+      <div class="row-btns" style={{ margin: '10px 0' }}><span class="mut">Harga di sini = modal (Poin yang terpakai).</span><span class="spacer" /><button class="btn" disabled={loading()} onClick={() => void load()}><Icon name="sync" size={18} />Muat ulang</button></div>
       <Show when={error()}><div class="alert err">{error()}</div></Show>
-      <div class="card flush">
-        <table class="list">
-          <thead><tr><th>Waktu</th><th>Produk</th><th>Nomor</th><th>Status</th><th>SN / Token</th><th class="num">Modal</th></tr></thead>
-          <tbody>
-            <For each={orders()} fallback={<tr><td colspan="6" class="mut">{loading() ? 'Memuat…' : 'Belum ada transaksi PPOB.'}</td></tr>}>
-              {(o) => (
-                <tr>
-                  <td>{fmtDateTime(o.createdAt)}</td>
-                  <td>{o.productName}<div class="small mut">{CATEGORY_LABEL[o.category]}{o.plnName ? ` · a.n. ${o.plnName}` : ''}</div></td>
-                  <td>{o.customerNo}</td>
-                  <td>
-                    <span class={`badge ${ORDER_STATUS[o.status]?.[1] ?? 'warn'}`}>{ORDER_STATUS[o.status]?.[0] ?? o.status}</span>
-                    <Show when={o.refunded}><div class="small mut">Poin dikembalikan</div></Show>
-                    <Show when={o.status === 'success' && !recorded().has(o.id)}><div class="small bad-t">Belum tercatat di nota</div></Show>
-                    <Show when={o.message && o.status !== 'success'}><div class="small mut">{o.message}</div></Show>
-                  </td>
-                  <td><b>{o.sn ?? '—'}</b></td>
-                  <td class="num">
-                    {rp(o.price)}
-                    <Show when={o.status !== 'success' && o.status !== 'failed'}><div><button class="btn sm" onClick={() => void refreshOne(o.id)}>Cek status</button></div></Show>
-                  </td>
-                </tr>
-              )}
-            </For>
-          </tbody>
-        </table>
+      <div class="card flush list-card">
+        <div class="m-list">
+          <For each={orders()} fallback={<Empty icon="bolt" title={loading() ? 'Memuat…' : 'Belum ada transaksi PPOB'} hint={loading() ? undefined : 'Pulsa, paket data & token listrik dijual dari Kasir → tab PPOB.'} />}>
+            {(o) => (
+              <div class="m-row">
+                <span class="m-row-text">
+                  <span class="m-row-title">{o.productName}</span>
+                  <span class="m-row-sub">{CATEGORY_LABEL[o.category]} • {o.customerNo}{o.plnName ? ` • a.n. ${o.plnName}` : ''} • {fmtWhen(o.createdAt)}</span>
+                  <Show when={o.sn}><span class="ppob-sn">SN/Token: <b>{o.sn}</b></span></Show>
+                  <Show when={o.status === 'success' && !recorded().has(o.id)}><span class="small bad-t">Belum tercatat di nota</span></Show>
+                  <Show when={o.message && o.status !== 'success'}><span class="small mut">{o.message}</span></Show>
+                </span>
+                <span class="m-row-end">
+                  <b>{rp(o.price)}</b>
+                  <span class={`badge ${ORDER_STATUS[o.status]?.[1] ?? 'warn'}`}>{ORDER_STATUS[o.status]?.[0] ?? o.status}</span>
+                  <Show when={o.refunded}><span class="small mut">Poin dikembalikan</span></Show>
+                  <Show when={o.status !== 'success' && o.status !== 'failed'}><button class="btn sm" onClick={() => void refreshOne(o.id)}>Cek status</button></Show>
+                </span>
+              </div>
+            )}
+          </For>
+        </div>
       </div>
       <Show when={cursor()}><button class="btn block" style={{ 'margin-top': '10px' }} disabled={loading()} onClick={() => void load(true)}>Muat lebih banyak</button></Show>
     </>
@@ -152,9 +149,12 @@ function PointsTab() {
         <Show when={canTopup()}>
           <div class="card">
             <h2>Top-up Poin</h2>
+            <div class="quick topup-quick">
+              <For each={[50000, 100000, 200000, 500000]}>{(n) => <button type="button" class={`btn ${amount() === n ? 'tonal' : ''}`} aria-pressed={amount() === n} onClick={() => setAmount(n)}>{rp(n)}</button>}</For>
+            </div>
             <MoneyInput value={amount()} onInput={setAmount} class="big-input" />
-            <p class="small mut">Min. {rp(data()?.minTopup ?? 0)} · maks. {rp(data()?.maxTopup ?? 0)}. Bayar dengan scan QRIS — Poin masuk setelah pembayaran diterima.</p>
-            <button class="btn primary block" disabled={!online() || amount() <= 0} onClick={() => void topup()}>Buat permintaan top-up</button>
+            <p class="small mut"><Show when={data()}>Min. {rp(data()!.minTopup)} · maks. {rp(data()!.maxTopup)}. </Show>Bayar dengan scan QRIS — Poin masuk setelah pembayaran diterima.</p>
+            <button class="btn primary block" disabled={!online() || amount() <= 0} onClick={() => void topup()}>Lanjut bayar dengan QRIS</button>
           </div>
         </Show>
       </div>
@@ -178,10 +178,10 @@ function PointsTab() {
       <div class="card flush">
         <table class="list">
           <tbody>
-            <For each={ledger()} fallback={<tr><td class="mut">Belum ada mutasi.</td></tr>}>
+            <For each={ledger()} fallback={<tr><td><Empty icon="history" title="Belum ada mutasi" hint="Top-up dan pemakaian Poin akan tercatat di sini." /></td></tr>}>
               {(l) => (
                 <tr>
-                  <td>{fmtDateTime(l.createdAt)}<div class="small mut">{ledgerLabel(l)}{l.businessName ? ` · ${l.businessName}` : ''}</div></td>
+                  <td>{fmtWhen(l.createdAt)}<div class="small mut">{ledgerLabel(l)}{l.businessName ? ` · ${l.businessName}` : ''}</div></td>
                   <td class={`num ${l.amount < 0 ? 'bad-t' : ''}`}>{l.amount > 0 ? '+' : ''}{rp(l.amount)}</td>
                   <td class="num mut">{rp(l.balanceAfter)}</td>
                 </tr>
@@ -224,7 +224,7 @@ function TopupCard(props: { t: Topup; onChange: (t: Topup) => void }) {
           when={auto() && ins()?.qrString}
           fallback={
             <>
-              <p>Transfer tepat <b class="big-amt">{rp(props.t.transferAmount || ins()?.transferAmount || props.t.amount)}</b> (termasuk kode unik {props.t.uniqueCode}) sebelum {fmtDateTime(props.t.expiresAt || ins()?.expiresAt || 0)}.</p>
+              <p>Transfer tepat <b class="big-amt">{rp(props.t.transferAmount || ins()?.transferAmount || props.t.amount)}</b> (termasuk kode unik {props.t.uniqueCode}) sebelum {fmtWhen(props.t.expiresAt || ins()?.expiresAt || 0)}.</p>
               <Show when={ins()?.qrisImageUrl}><img class="qris" src={ins()!.qrisImageUrl!} alt="QRIS pembayaran top-up" /></Show>
               <Show when={ins()?.accountNo}><p class="small">{ins()!.bankName} <b>{ins()!.accountNo}</b> a.n. {ins()!.accountName}</p></Show>
               <Show when={ins()?.note}><p class="small mut">{ins()!.note}</p></Show>
@@ -245,7 +245,7 @@ function TopupCard(props: { t: Topup; onChange: (t: Topup) => void }) {
         </Show>
         <div class="row-btns">
           <button class="btn sm" onClick={() => void act(() => getTopup(props.t.id))}>Cek status</button>
-          <button class="btn sm bad" onClick={() => confirm('Batalkan permintaan top-up ini?') && void act(() => cancelTopup(props.t.id))}>Batalkan</button>
+          <button class="btn sm bad" onClick={async () => { if (await ask({ title: 'Batalkan top-up ini?', ok: 'Batalkan top-up', cancel: 'Kembali', danger: true })) void act(() => cancelTopup(props.t.id)); }}>Batalkan</button>
         </div>
       </Show>
       <Show when={props.t.adminNote}><p class="small mut">Catatan admin: {props.t.adminNote}</p></Show>

@@ -1,12 +1,16 @@
+import { isMobile } from '../lib/media';
+import { fmtTime, fmtWhen, shortInvoice } from '../lib/format';
+import { ask } from '../ui/ask';
 import { createMemo, createResource, createSignal, For, Show } from 'solid-js';
 import { useNavigate, useParams } from '@solidjs/router';
 import type { Row } from '../db/db';
 import { createLive } from '../lib/live';
-import { activeStore, db, syncNow } from '../state';
+import { activeStore, db, hasFeature, syncNow } from '../state';
 import { METHOD_LABEL, rp, type PaymentMethod } from '../pos/calc';
 import { PosError, voidTransaction } from '../pos/repo';
-import { fmtDateTime, loadReceipt, printReceipt, Receipt } from '../pos/receipt';
+import { loadReceipt, printReceipt, Receipt } from '../pos/receipt';
 import { Icon } from '../ui/icon';
+import { Empty } from './ui';
 
 /**
  * Riwayat transaksi (sama dengan HP: terbaru dulu, nota yang dibatalkan tersembunyi kecuali diminta)
@@ -57,7 +61,7 @@ export function TransaksiPage() {
     const s = q().trim().toLowerCase();
     return txs()
       .filter((t) => showVoid() || t.deletedAt == null)
-      .filter((t) => !s || String(t.invoiceNo).toLowerCase().includes(s) || (people().get(String(t.customerId)) ?? '').toLowerCase().includes(s));
+      .filter((t) => !s || String(t.invoiceNo).toLowerCase().includes(s) || shortInvoice(String(t.invoiceNo)).toLowerCase().includes(s) || (people().get(String(t.customerId)) ?? '').toLowerCase().includes(s));
   });
   const summary = createMemo(() => {
     const ok = list().filter((t) => t.status !== 'void' && t.deletedAt == null);
@@ -69,7 +73,7 @@ export function TransaksiPage() {
       {/* HP: daftar seperti TransactionHistoryScreen aplikasi */}
         <section class="split-list">
           <div class="m-toolbar">
-            <input class="pos-search" placeholder="Cari no. nota / pelanggan" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
+            <input class="pos-search" aria-label="Cari no. nota / pelanggan" placeholder="Cari no. nota / pelanggan" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
           </div>
           <div class="m-chiprow">
             <For each={RANGES}>{(r) => <button class={`chip ${range() === r.key ? 'on' : ''}`} onClick={() => setRange(r.key)}>{r.label}</button>}</For>
@@ -77,16 +81,16 @@ export function TransaksiPage() {
           </div>
           <p class="m-caption">{summary().count} nota · {rp(summary().total)}</p>
           <div class="m-list">
-            <For each={list().slice(0, 500)} fallback={<div class="m-empty"><Icon name="receiptLong" size={64} /><b>Belum ada transaksi</b></div>}>
+            <For each={list().slice(0, 500)} fallback={<div class="m-empty"><Icon name="receiptLong" size={64} /><b>{q().trim() ? `"${q().trim()}" tidak ditemukan` : 'Belum ada transaksi'}</b><Show when={range() !== 'all'}><span>{q().trim() ? 'Mungkin notanya di tanggal lain.' : 'Belum ada penjualan di rentang ini.'}</span><button class="btn" onClick={() => setRange('all')}>Cari di semua tanggal</button></Show></div>}>
               {(t) => {
                 const st = () => String(t.deletedAt != null ? 'void' : t.status);
                 return (
-                  <button class="m-row" classList={{ sel: params.id === t.id }} onClick={() => nav(`/transaksi/${t.id}`)}>
+                  <button class="m-row" classList={{ sel: params.id === t.id }} onClick={() => nav(`/transaksi/${t.id}`, { scroll: isMobile() })}>
                     <span class={`m-avatar tx-${st()}`}><Icon name="receiptLong" /></span>
                     <span class="m-row-text">
-                      <span class="m-row-title b">{String(t.invoiceNo)}</span>
+                      <span class="m-row-title b" title={String(t.invoiceNo)}>{shortInvoice(String(t.invoiceNo))}</span>
                       <span class="m-row-sub">
-                        {fmtDateTime(Number(t.datetime))} • {STATUS[st()]?.[0] ?? st()}
+                        {range() === 'today' ? fmtTime(Number(t.datetime)) : fmtWhen(Number(t.datetime))} • {STATUS[st()]?.[0] ?? st()}
                         {t.customerId ? ` • ${people().get(String(t.customerId)) ?? ''}` : ''}
                       </span>
                     </span>
@@ -97,7 +101,7 @@ export function TransaksiPage() {
             </For>
           </div>
         </section>
-      <Show when={params.id} fallback={<aside class="split-detail mut empty">Pilih nota untuk melihat rincian.</aside>}>
+      <Show when={params.id} fallback={<aside class="split-detail mut empty"><Empty icon="receiptLong" title="Pilih nota" hint="Rincian, cetak ulang struk & pembatalan ada di sini." /></aside>}>
         <TxDetail id={params.id!} people={people()} onClose={() => nav('/transaksi')} />
       </Show>
     </div>
@@ -118,12 +122,12 @@ function TxDetail(props: { id: string; people: Map<string, string>; onClose: () 
     },
     null as null | { tx: Row; items: Row[]; pays: Row[]; creditPaid: number },
   );
-  const [receipt] = createResource(() => [db(), props.id, data()?.tx.updatedAt] as const, ([d, id]) => (d ? loadReceipt(d, id, activeStore()?.name ?? 'Toko') : null));
+  const [receipt] = createResource(() => [db(), props.id, data()?.tx.updatedAt] as const, ([d, id]) => (d ? loadReceipt(d, id, activeStore()?.name ?? 'Toko', { logo: hasFeature('receipt_branding') }) : null));
 
   const doVoid = async () => {
     const d = db();
     if (!d) return;
-    if (!confirm('Batalkan transaksi ini?\n\nStok akan dikembalikan. Bila transaksi kredit, hutang pelanggan juga disesuaikan. Nota disimpan sebagai jejak audit.')) return;
+    if (!(await ask({ title: 'Batalkan transaksi ini?', text: 'Stok dikembalikan. Bila kasbon, hutang pelanggan ikut disesuaikan. Nota tetap tersimpan dengan tanda batal.', ok: 'Batalkan transaksi', cancel: 'Kembali', danger: true }))) return;
     try {
       const r = await voidTransaction(d, props.id);
       setMsg({ t: r.debtReversed > 0 ? `Transaksi dibatalkan. Hutang berkurang ${rp(r.debtReversed)}.` : 'Transaksi dibatalkan, stok dikembalikan.' });
@@ -141,14 +145,14 @@ function TxDetail(props: { id: string; people: Map<string, string>; onClose: () 
           const remaining = () => Math.max(0, Number(t().grandTotal) - Number(t().paidTotal) - x().creditPaid);
           return (
             <>
-              <div class="row-btns">
+              <div class="row-btns tx-head">
                 <h2 style={{ margin: 0 }}>{String(t().invoiceNo)}</h2>
                 <span class={`badge ${STATUS[String(t().status)]?.[1] ?? ''}`}>{STATUS[String(t().status)]?.[0]}</span>
                 <span class="spacer" />
-                <button class="x" aria-label="Tutup" onClick={props.onClose}>×</button>
+                <button class="x" aria-label="Tutup" onClick={props.onClose}><Icon name="close" /></button>
               </div>
               <p class="mut small">
-                {fmtDateTime(Number(t().datetime))} · Kasir: {props.people.get(String(t().cashierId)) ?? '—'} · Pelanggan: {t().customerId ? props.people.get(String(t().customerId)) ?? '—' : 'Umum'}
+                {fmtWhen(Number(t().datetime))} · Kasir: {props.people.get(String(t().cashierId)) ?? '—'} · Pelanggan: {t().customerId ? props.people.get(String(t().customerId)) ?? '—' : 'Umum'}
                 <Show when={t()._dirty === 1}> · <span class="bad-t">belum tersinkron</span></Show>
               </p>
               <Show when={msg().t}><div class={`alert ${msg().err ? 'err' : 'ok'}`}>{msg().t}</div></Show>
@@ -177,11 +181,11 @@ function TxDetail(props: { id: string; people: Map<string, string>; onClose: () 
               </table>
               <Show when={t().note}><p class="small"><b>Catatan:</b> {String(t().note)}</p></Show>
               <div class="row-btns" style={{ 'margin-top': '14px' }}>
-                <Show when={receipt()}><button class="btn" onClick={() => printReceipt(receipt()!)}>Cetak ulang struk</button></Show>
+                <Show when={receipt()}><button class="btn" onClick={() => printReceipt(receipt()!)}><Icon name="receiptLong" size={18} />Cetak ulang struk</button></Show>
                 <span class="spacer" />
                 <Show when={t().status !== 'void'}><button class="btn bad" onClick={doVoid}>Batalkan transaksi</button></Show>
               </div>
-              <Show when={receipt()}><details style={{ 'margin-top': '14px' }}><summary class="small mut">Pratinjau struk</summary><Receipt data={receipt()!} /></details></Show>
+              <Show when={receipt()}><details open style={{ 'margin-top': '14px' }}><summary class="small mut">Pratinjau struk</summary><Receipt data={receipt()!} /></details></Show>
             </>
           );
         }}

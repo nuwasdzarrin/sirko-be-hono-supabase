@@ -1,3 +1,4 @@
+import { ask } from '../ui/ask';
 import { createSignal, For, Show } from 'solid-js';
 import type { Row } from '../db/db';
 import { createLive } from '../lib/live';
@@ -6,6 +7,8 @@ import { decodePermissions, PERMISSION_LABEL, PERMISSIONS, ROLE_DEFAULTS, type P
 import { PosError } from '../pos/repo';
 import { deleteUser, MIN_PIN, saveUser, type UserInput } from '../manage/repo';
 import { Modal, Toast } from './ui';
+import { A } from '@solidjs/router';
+import { Icon } from '../ui/icon';
 
 /** Karyawan & PIN (sama dengan Users page HP): tambah butuh Paket Juragan + izin addUser. */
 
@@ -28,14 +31,14 @@ export function KaryawanPage() {
         <h1 style={{ margin: 0 }}>Karyawan</h1>
         <span class="spacer" />
         <Show when={can('addUser')}>
-          <button class="btn primary" disabled={!juragan()} title={juragan() ? '' : 'Butuh Paket Juragan'} onClick={() => setEdit('new')}>+ Karyawan</button>
+          <button class="btn primary" disabled={!juragan()} title={juragan() ? '' : 'Butuh Paket Juragan'} onClick={() => setEdit('new')}><Icon name="personAdd" size={18} />Tambah karyawan</button>
         </Show>
       </div>
       <Show when={!juragan()}>
-        <div class="alert warn" style={{ 'margin-top': '12px' }}>Akun karyawan (masuk dengan PIN) adalah fitur <b>Paket Juragan</b>. Langganan lewat aplikasi Sirko di HP (menu Langganan).</div>
+        <div class="alert warn" style={{ 'margin-top': '12px' }}>Akun karyawan (masuk dengan PIN) adalah fitur <b>Paket Juragan</b>. <A href="/langganan">Lihat Paket Juragan</A></div>
       </Show>
-      <p class="mut small">Karyawan masuk di komputer ini lewat tombol "Ganti pengguna" lalu memilih nama & mengetik PIN.</p>
-      <div class="m-list">
+      <p class="mut">Karyawan masuk di perangkat ini lewat tombol "Ganti pengguna", pilih nama, lalu ketik PIN.</p>
+      <div class="m-list list-card">
           <For each={users()}>
             {(u) => (
               <button class="m-row" onClick={() => can('userService') && setEdit(u)}>
@@ -94,7 +97,7 @@ function UserForm(props: { user: Row | null; onClose: () => void; onSaved: (m: s
     }
   };
   const remove = async () => {
-    if (!u || !confirm(`Hapus akun ${u.name}?`)) return;
+    if (!u || !(await ask({ title: `Hapus akun ${u.name}?`, text: 'Karyawan ini tidak bisa masuk lagi. Riwayat penjualannya tetap ada.', ok: 'Hapus akun', danger: true }))) return;
     try {
       await deleteUser(db()!, u.id);
       props.onSaved('Akun dihapus.');

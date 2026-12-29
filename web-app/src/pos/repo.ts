@@ -122,11 +122,24 @@ async function walletIncome(db: StoreDb, now: number, amount: number, cols: { ca
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 export const localYmd = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
 
-/** `INV-YYYYMMDD-NNNN`: counter harian perangkat, dilanjutkan dari nota hari ini yang sudah ada (§8). */
+const DEVICE_ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+/** Kode 3 huruf per browser, dibuat sekali: dua komputer/HP yang jualan bersamaan tak mungkin memakai nomor sama. */
+async function deviceCode(db: StoreDb): Promise<string> {
+  const saved = await db.meta<string>('invoice_device');
+  if (saved) return saved;
+  const code = [...crypto.getRandomValues(new Uint8Array(3))].map((b) => DEVICE_ABC[b % DEVICE_ABC.length]).join('');
+  await db.setMeta('invoice_device', code);
+  return code;
+}
+
+/**
+ * `INV-<kode perangkat>-YYYYMMDD-NNNN` — bentuk sama dengan aplikasi HP (`INV-<kode toko>-…`). Urutan
+ * harian per perangkat; nota lama `INV-YYYYMMDD-NNNN` tetap apa adanya.
+ */
 async function nextInvoiceNo(db: StoreDb, nowDate: Date): Promise<string> {
   const ymd = localYmd(nowDate);
   const key = `invoice_seq_${ymd}`;
-  const prefix = `INV-${ymd}-`;
+  const prefix = `INV-${await deviceCode(db)}-${ymd}-`;
   const counter = Number((await db.meta<number>(key)) ?? 0);
   let existing = 0;
   await db.t('transactions').where('invoiceNo').startsWith(prefix).each((r) => {

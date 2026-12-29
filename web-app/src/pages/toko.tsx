@@ -1,4 +1,7 @@
-import { createMemo, createResource, createSignal, For, onCleanup, Show } from 'solid-js';
+import { fmtDate, fmtWhen } from '../lib/format';
+import { ask } from '../ui/ask';
+import { createEffect, createMemo, createResource, createSignal, For, onCleanup, Show } from 'solid-js';
+import { showActiveChip } from '../ui/chip-scroller';
 import { A, useNavigate, useParams } from '@solidjs/router';
 import type { Row } from '../db/db';
 import { ApiError } from '../lib/api';
@@ -14,7 +17,6 @@ import {
 import { QrisPay } from '../ui/qris-pay';
 import { PlanBadge } from '../ui/plan-badge';
 import { payableBills, refreshBills } from '../cloud/billing';
-import { fmtDateTime } from '../pos/receipt';
 
 /** Toko Saya (Paket Juragan) & Langganan — sama dengan layar Toko Saya / Paket Juragan aplikasi HP (pemilik). */
 
@@ -71,7 +73,7 @@ function StoresTab() {
     const name = String(new FormData(form).get('name') ?? '').trim();
     if (!name) return;
     if (!hasFeature('multi_store')) return setError('Tambah toko (cabang) butuh Paket Juragan.');
-    if (!confirm(`Buat toko "${name}"? Aplikasi akan pindah ke toko baru.`)) return;
+    if (!(await ask({ title: `Buat toko ${name}?`, text: 'Aplikasi akan pindah ke toko baru.', ok: 'Buat toko' }))) return;
     setBusy(true);
     setError('');
     try {
@@ -94,7 +96,7 @@ function StoresTab() {
               <b>{b.name}</b>
               <div class="small mut">{b.id === s()?.activeBusinessId ? 'Sedang dibuka' : 'Data tersimpan terpisah'}</div>
               <Show when={b.id !== s()?.activeBusinessId}>
-                <button class="btn sm primary" style={{ 'margin-top': '8px' }} disabled={busy() || !online()} onClick={() => void go(b.id)}>Buka toko ini</button>
+                <button class="btn primary" style={{ 'margin-top': '8px' }} disabled={busy() || !online()} onClick={() => void go(b.id)}>Buka toko ini</button>
               </Show>
             </div>
           )}
@@ -104,7 +106,7 @@ function StoresTab() {
         <h2>Tambah toko / cabang</h2>
         <Show when={hasFeature('multi_store')} fallback={<p class="small">Punya lebih dari satu toko? <b>Paket Juragan</b> (maks. 3 toko) membuat semua toko bisa dikelola dari satu akun. <a href="/app/langganan">Lihat paket</a></p>}>
           <form class="row-btns" onSubmit={add}>
-            <input class="pos-search" name="name" placeholder="Nama toko baru" maxlength="120" required />
+            <input class="txt" aria-label="Nama toko baru" name="name" placeholder="Nama toko baru" maxlength="120" required />
             <button class="btn primary" disabled={busy() || !online()}>Buat toko</button>
           </form>
         </Show>
@@ -117,24 +119,26 @@ function CombinedTab() {
   const [preset, setPreset] = createSignal('month');
   const [data] = createResource(preset, (p) => combinedReport(p));
   const seeProfit = () => can('viewCostProfit');
+  let row: HTMLDivElement | undefined;
+  createEffect(() => { preset(); showActiveChip(row); });
   return (
     <>
-      <div class="seg tabs"><For each={REPORT_PRESETS}>{([k, l]) => <button class={preset() === k ? 'on' : ''} onClick={() => setPreset(k)}>{l}</button>}</For></div>
+      <div class="m-chiprow" ref={row}><For each={REPORT_PRESETS}>{([k, l]) => <button aria-pressed={preset() === k} class={`chip ${preset() === k ? 'on' : ''}`} onClick={() => setPreset(k)}>{l}</button>}</For></div>
       <Show when={data.error}><div class="alert err">{errText(data.error)}</div></Show>
       <Show when={data()} fallback={<p class="mut">{data.loading ? 'Memuat…' : ''}</p>}>
         {(d) => (
           <>
-            <p class="small mut">Periode {d().from} s/d {d().to}</p>
+            <p class="small mut">Periode {fmtDate(new Date(`${d().from}T00:00`).getTime())} – {fmtDate(new Date(`${d().to}T00:00`).getTime())}</p>
             <div class="card flush">
-              <table class="list">
+              <table class="list per-store">
                 <thead><tr><th>Toko</th><th class="num">Transaksi</th><th class="num">Omzet</th><Show when={seeProfit()}><th class="num">Laba kotor</th></Show><th class="num">Piutang</th><th class="num">Saldo kas</th></tr></thead>
                 <tbody>
                   <For each={[...d().stores, { ...d().total, name: 'Total' }]}>
                     {(r) => (
                       <tr class={r.name === 'Total' ? 'strong' : ''}>
-                        <td>{r.name}</td><td class="num">{num(r.txCount)}</td><td class="num">{rp(r.omzet)}</td>
-                        <Show when={seeProfit()}><td class="num">{rp(r.grossProfit)}</td></Show>
-                        <td class="num">{rp(r.receivables)}</td><td class="num">{rp(r.cashBalance)}</td>
+                        <td>{r.name}</td><td class="num" data-l="Transaksi">{num(r.txCount)}</td><td class="num" data-l="Omzet">{rp(r.omzet)}</td>
+                        <Show when={seeProfit()}><td class="num" data-l="Laba kotor">{rp(r.grossProfit)}</td></Show>
+                        <td class="num" data-l="Piutang">{rp(r.receivables)}</td><td class="num" data-l="Saldo kas">{rp(r.cashBalance)}</td>
                       </tr>
                     )}
                   </For>
@@ -179,7 +183,7 @@ function TransferTab() {
     if (!from || !to()) return;
     const over = picks().find((p) => p.qty > p.stock);
     if (over) return setMsg({ t: `Stok "${over.name}" tidak cukup (ada ${over.stock}).`, err: true });
-    if (!confirm(`Pindahkan ${picks().length} barang ke ${targets().find((t) => t.id === to())?.name}?`)) return;
+    if (!(await ask({ title: `Pindahkan ${picks().length} barang?`, text: `Stok dipindah ke ${targets().find((t) => t.id === to())?.name}.`, ok: 'Pindahkan stok' }))) return;
     setBusy(true);
     setMsg({ t: '' });
     try {
@@ -205,12 +209,12 @@ function TransferTab() {
       <Show when={msg().t}><div class={`alert ${msg().err ? 'err' : 'ok'}`}>{msg().t}</div></Show>
       <div class="card">
         <div class="form-grid">
-          <div class="field"><label>Dari</label><input value={activeStore()?.name ?? ''} disabled /></div>
+          <div class="field"><label for="tfrom">Dari</label><input id="tfrom" value={activeStore()?.name ?? ''} disabled /></div>
           <div class="field"><label for="tt">Ke toko</label>
             <select id="tt" value={to()} onChange={(e) => setTo(e.currentTarget.value)}><For each={targets()}>{(t) => <option value={t.id}>{t.name}</option>}</For></select>
           </div>
         </div>
-        <input class="pos-search" placeholder="Cari barang yang dipindah" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
+        <input class="pos-search" aria-label="Cari barang yang dipindah" placeholder="Cari barang yang dipindah" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
         <div class="clist" style={{ 'max-height': '150px' }}><For each={found()}>{(o) => <button class="crow" onClick={() => add(o)}><b>{o.name}</b><span class="mut small">stok {num(o.stock)}</span></button>}</For></div>
         <table class="list" style={{ 'margin-top': '8px' }}>
           <tbody>
@@ -290,7 +294,7 @@ export function LanggananPage() {
       </p>
       <div class="card" style={{ 'max-width': '640px', 'margin-bottom': '14px' }}>
         <b>Isi Paket Juragan</b>
-        <ul class="small">
+        <ul class="plan-list">
           <li>Sampai 3 toko/cabang dalam satu akun, laporan gabungan & transfer stok antar-toko</li>
           <li>Akun karyawan dengan PIN & hak akses per peran</li>
           <li>Laporan lengkap & logo toko di struk</li>
@@ -321,7 +325,7 @@ export function LanggananPage() {
                 when={c().autoConfirm && c().qrString}
                 fallback={
                   <>
-                    <p>Bayar tepat <b class="big-amt">{rp(c().amount)}</b> (termasuk kode unik {c().uniqueCode}) sebelum {fmtDateTime(c().expiresAt)}.</p>
+                    <p>Bayar tepat <b class="big-amt">{rp(c().amount)}</b> (termasuk kode unik {c().uniqueCode}) sebelum {fmtWhen(c().expiresAt)}.</p>
                     <Show when={c().qrisUrl ?? catalog()?.payment.qrisUrl}><img class="qris" src={(c().qrisUrl ?? catalog()?.payment.qrisUrl)!} alt="QRIS pembayaran Paket Juragan" /></Show>
                     <Show when={catalog()?.payment.accountNo}><p class="small">{catalog()!.payment.bankName} <b>{catalog()!.payment.accountNo}</b> a.n. {catalog()!.payment.accountName}</p></Show>
                   </>

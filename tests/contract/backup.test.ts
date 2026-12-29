@@ -74,6 +74,25 @@ suite('Backup contract', () => {
     await sql.end({ timeout: 5 });
   });
 
+  it('dua perangkat menyetel key pengaturan yang sama → push tidak gagal, yang terbaru menang', async () => {
+    const { token } = await newStore();
+    const ts = now();
+    const set = (value: string, updatedAt: number) => ({ id: uuid(), key: 'receipt_logo', value, updatedAt, deletedAt: null });
+    const first = set('A', ts);
+    expect((await req('POST', '/v1/backup/push', token, pushBody({ app_settings: [first] }))).status).toBe(200);
+    // Perangkat lain: id berbeda, sekaligus membawa produk — produknya wajib ikut masuk.
+    const p = product();
+    const r2 = await req('POST', '/v1/backup/push', token, pushBody({ app_settings: [set('B', ts + 10)], products: [p] }));
+    expect(r2.status).toBe(200);
+    expect(r2.json.data.applied).toMatchObject({ app_settings: 1, products: 1 });
+    // Lebih lama → STALE; key ganda dalam satu batch → satu yang terbaru.
+    expect((await req('POST', '/v1/backup/push', token, pushBody({ app_settings: [set('tua', ts - 5)] }))).json.data.skipped).toHaveLength(1);
+    expect((await req('POST', '/v1/backup/push', token, pushBody({ app_settings: [set('x', ts + 1), { ...set('y', ts + 2), key: 'lain' }, { ...set('z', ts + 3), key: 'lain' }] }))).status).toBe(200);
+    const pulled = (await req('GET', '/v1/backup/pull?limit=500', token)).json.data.tables.app_settings;
+    expect(pulled.filter((x: any) => x.key === 'receipt_logo')).toMatchObject([{ id: first.id, value: 'B' }]);
+    expect(pulled.filter((x: any) => x.key === 'lain')).toMatchObject([{ value: 'z' }]);
+  });
+
   it('push menyimpan batch; applied benar; butuh auth', async () => {
     const { token } = await newStore();
     const p = product();

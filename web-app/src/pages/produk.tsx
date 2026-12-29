@@ -1,3 +1,6 @@
+import { isMobile } from '../lib/media';
+import { fmtWhen } from '../lib/format';
+import { ask } from '../ui/ask';
 import { createEffect, createMemo, createSignal, For, Show, untrack } from 'solid-js';
 import { useNavigate, useParams, useSearchParams } from '@solidjs/router';
 import type { Row } from '../db/db';
@@ -9,8 +12,7 @@ import {
   adjustStock, barcodeOwner, createProduct, createVariant, deleteCategory, deleteProduct, deleteUnit, deleteVariant, deleteWholesale,
   expiryStatus, restoreProduct, saveCategory, saveUnit, saveWholesale, stockInSession, updateProduct, updateVariant, type StockInLine,
 } from '../manage/repo';
-import { fmtDateTime } from '../pos/receipt';
-import { Modal, MoneyInput, Toast } from './ui';
+import { Empty, Modal, MoneyInput, Toast } from './ui';
 import { Icon } from '../ui/icon';
 import { ScanButton } from '../ui/scanner';
 import { PpobPricingPanel } from './ppob';
@@ -90,7 +92,7 @@ export function ProdukPage() {
 
   const unitName = createMemo(() => new Map(units().map((u) => [u.id, String(u.name)])));
   const [menu, setMenu] = createSignal(false);
-  const FILTER_LABEL: Record<Filter, string> = { all: 'Semua', alert: 'Peringatan stok', low: 'Stok menipis', expiry: 'Kedaluwarsa', price: 'Perlu harga', deleted: 'Recycle Bin' };
+  const FILTER_LABEL: Record<Filter, string> = { all: 'Semua', alert: 'Peringatan stok', low: 'Stok menipis', expiry: 'Kedaluwarsa', price: 'Perlu harga', deleted: 'Terhapus' };
   return (
     <>
     <Show when={canPricing()}>
@@ -104,19 +106,23 @@ export function ProdukPage() {
       {/* HP: ProductListScreen aplikasi (cari + Stok Masuk + Peringatan stok + ⋮, chip kategori, ProductTile, FAB) */}
         <section class="split-list">
           <div class="m-toolbar">
-            <input class="pos-search" placeholder="Cari nama atau barcode…" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
-            <button class="m-icon-btn" title="Stok Masuk" onClick={() => setDlg({ kind: 'stockin' })}><Icon name="moveToInbox" /></button>
-            <button class={`m-icon-btn ${filter() === 'alert' ? 'm-on' : ''}`} title="Peringatan stok (menipis & kedaluwarsa)" onClick={() => setFilter(filter() === 'alert' ? 'all' : 'alert')}>
-              <Icon name="warningAmber" />
-              <Show when={counts().alert}><span class="m-badge">{counts().alert}</span></Show>
+            <input class="pos-search" aria-label="Cari nama atau barcode…" placeholder="Nama atau barcode" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
+            <ScanButton title="Cari dengan scan barcode" onCode={setQ} />
+          </div>
+          <div class="m-toolbar tools">
+            <button class="pos-tool" onClick={() => setDlg({ kind: 'stockin' })}><Icon name="moveToInbox" /><span>Stok masuk</span></button>
+            <button class={`pos-tool ${filter() === 'alert' ? 'on' : ''}`} aria-pressed={filter() === 'alert'} title="Stok menipis & kedaluwarsa" onClick={() => setFilter(filter() === 'alert' ? 'all' : 'alert')}>
+              <Icon name="warningAmber" /><span>Perlu dicek</span>
+              <Show when={counts().alert}><b class="pos-tool-n">{counts().alert}</b></Show>
             </button>
+            <span class="spacer" />
             <div class="m-menu-wrap">
               <button class="m-icon-btn" title="Lainnya" onClick={() => setMenu(!menu())}><Icon name="moreVert" /></button>
               <Show when={menu()}>
                 <div class="m-menu-bg" onClick={() => setMenu(false)} />
                 <div class="m-menu" onClick={() => setMenu(false)}>
                   <button onClick={() => setDlg({ kind: 'flow' })}>Arus stok</button>
-                  <Show when={can('recycleBin')}><button onClick={() => setFilter('deleted')}>Recycle Bin</button></Show>
+                  <Show when={can('recycleBin')}><button onClick={() => setFilter('deleted')}>Produk terhapus</button></Show>
                 </div>
               </Show>
             </div>
@@ -136,7 +142,7 @@ export function ProdukPage() {
               each={list().slice(0, 500)}
               fallback={
                 <div class="m-empty">
-                  <Show when={products().length} fallback={<><Icon name="inventory2" size={64} style={{ color: 'var(--m-primary)' }} /><b>Belum ada produk</b><span class="small">Tambah produk pertama Anda dengan tombol di bawah.</span></>}>
+                  <Show when={products().length} fallback={<><Icon name="inventory2" size={64} style={{ color: 'var(--m-primary)' }} /><b>Belum ada produk</b><span class="small">Tambah produk pertama Anda dengan tombol "Tambah produk".</span></>}>
                     <Icon name="search" size={56} /><b>Tidak ada produk yang cocok.</b>
                   </Show>
                 </div>
@@ -147,7 +153,7 @@ export function ProdukPage() {
                 const ex = () => expiryStatus(p.expiryDate as number | null, Date.now());
                 const price = () => (p.hasVariants === true && vs().length ? `mulai ${rp(Math.min(...vs().map((v) => Number(v.sellingPrice ?? 0))))}` : rp(Number(p.sellingPrice ?? 0)));
                 return (
-                  <button class="m-row m-row3" classList={{ sel: params.id === p.id }} onClick={() => nav(`/produk/${p.id}`)}>
+                  <button class="m-row m-row3" classList={{ sel: params.id === p.id }} onClick={() => nav(`/produk/${p.id}`, { scroll: isMobile() })}>
                     <span class="m-avatar lg"><Icon name="inventory2" /></span>
                     <span class="m-row-text">
                       <span class="m-row-title">{String(p.name)}</span>
@@ -169,11 +175,11 @@ export function ProdukPage() {
           </div>
           <Show when={list().length > 500}><p class="m-caption">Menampilkan 500 dari {list().length}. Perjelas pencarian.</p></Show>
           <Show when={can('addProduct')}>
-            <button class="m-fab" onClick={() => nav('/produk/baru')}><Icon name="add" />Produk</button>
+            <button class="m-fab" onClick={() => nav('/produk/baru')}><Icon name="add" />Tambah produk</button>
           </Show>
         </section>
 
-      <Show when={params.id} keyed fallback={<aside class="split-detail mut empty">Pilih produk untuk mengubah, atau tambah produk baru.</aside>}>
+      <Show when={params.id} keyed fallback={<aside class="split-detail mut empty"><Empty icon="inventory2" title="Pilih produk" hint="Ketuk produk di daftar untuk mengubah harga, stok, atau variannya." /></aside>}>
         {(pid) => (
           <ProductEditor
             id={pid === 'baru' ? null : pid}
@@ -259,6 +265,10 @@ function ProductEditor(props: { id: string | null; categories: Row[]; units: Row
         hasVariants: hv(),
       };
       if (!input.name.trim()) throw new PosError('Nama produk wajib diisi.');
+      if (!hv() && !input.sellingPrice && !(await ask({ title: 'Simpan tanpa harga jual?', text: 'Produk ini belum bisa dijual di Kasir sampai harganya diisi.', ok: 'Simpan tanpa harga', cancel: 'Isi harga', safe: true }))) {
+        setTimeout(() => document.getElementById('pj')?.focus(), 60); // setelah dialog mengembalikan fokus
+        return;
+      }
       if (isNew()) {
         const id = await createProduct(d, input);
         props.onDone(id, hv() ? 'Produk dibuat. Tambahkan variannya.' : 'Produk ditambahkan.');
@@ -275,7 +285,7 @@ function ProductEditor(props: { id: string | null; categories: Row[]; units: Row
   };
 
   const remove = async () => {
-    if (!confirm(`Hapus "${p()?.name}"? Produk bisa dipulihkan dari daftar Terhapus.`)) return;
+    if (!(await ask({ title: `Hapus ${p()?.name}?`, text: 'Produk bisa dipulihkan dari daftar Terhapus.', ok: 'Hapus produk', danger: true }))) return;
     await deleteProduct(db()!, props.id!);
     props.onDone(null, 'Produk dihapus.');
   };
@@ -286,13 +296,14 @@ function ProductEditor(props: { id: string | null; categories: Row[]; units: Row
         <div class="row-btns">
           <h2 style={{ margin: 0 }}>{isNew() ? 'Produk baru' : String(p()!.name)}</h2>
           <span class="spacer" />
-          <button class="x" aria-label="Tutup" onClick={() => props.onDone(null)}>×</button>
+          <button class="x" aria-label="Tutup" onClick={() => props.onDone(null)}><Icon name="close" /></button>
         </div>
         <Show when={p()?.deletedAt != null}>
           <div class="alert warn">Produk ini terhapus. <button class="btn sm" onClick={async () => { await restoreProduct(db()!, props.id!); props.onDone(props.id, 'Produk dipulihkan.'); }}>Pulihkan</button></div>
         </Show>
         <Show when={error()}><div class="alert err" role="alert">{error()}</div></Show>
-        <form onSubmit={submit} class="form-grid">
+        <form onSubmit={submit}>
+          <div class="form-grid">
           <div class="field full"><label for="pn">Nama produk</label><input id="pn" name="name" required maxlength="160" value={String(f()?.name ?? '')} autofocus={isNew()} /></div>
           <div class="field full"><label for="pb">Barcode (opsional)</label><div class="with-action"><input id="pb" ref={barcodeEl} name="barcode" maxlength="64" value={String(f()?.barcode ?? '')} placeholder="Scan atau ketik" /><ScanButton title="Scan barcode produk" onCode={(c) => { if (barcodeEl) barcodeEl.value = c; }} /></div></div>
           <div class="field"><label for="pc">Kategori</label>
@@ -303,13 +314,14 @@ function ProductEditor(props: { id: string | null; categories: Row[]; units: Row
           </div>
           <label class="full check"><input type="checkbox" checked={hv()} onChange={(e) => setHasVariants(e.currentTarget.checked)} /> Produk bervarian (ukuran/warna — harga & stok per varian)</label>
           <Show when={!hv()}>
-            <div class="field"><label>Harga jual</label><MoneyInput value={sell() ?? Number(f()?.sellingPrice ?? 0)} onInput={setSell} /></div>
+            <div class="field"><label for="pj">Harga jual</label><MoneyInput id="pj" value={sell() ?? Number(f()?.sellingPrice ?? 0)} onInput={setSell} /></div>
             <Show when={seeCost()}><div class="field"><label>Harga modal</label><MoneyInput value={cost() ?? Number(f()?.costPrice ?? 0)} onInput={setCost} /></div></Show>
             <div class="field"><label for="ps">{isNew() ? 'Stok awal' : 'Stok'}</label><input id="ps" name="stock" inputmode="numeric" value={isNew() ? '' : String(f()?.stock ?? 0)} placeholder="0" /></div>
           </Show>
           <div class="field"><label for="pm">Stok minimum</label><input id="pm" name="minStock" inputmode="numeric" value={f()?.minStock != null ? String(f()!.minStock) : ''} placeholder="—" /></div>
           <div class="field"><label for="pe">Kedaluwarsa</label><input id="pe" name="expiry" type="date" value={toDateInput(f()?.expiryDate)} /></div>
-          <div class="row-btns full">
+          </div>
+          <div class="row-btns form-foot">
             <Show when={!isNew() && p()?.deletedAt == null}><button type="button" class="btn bad" onClick={remove}>Hapus</button></Show>
             <span class="spacer" />
             <button class="btn primary" disabled={busy()}>{busy() ? 'Menyimpan…' : 'Simpan'}</button>
@@ -331,7 +343,7 @@ function ProductEditor(props: { id: string | null; categories: Row[]; units: Row
                 <For each={logs()} fallback={<tr><td class="mut">Belum ada catatan stok.</td></tr>}>
                   {(l) => (
                     <tr>
-                      <td>{fmtDateTime(Number(l.createdAt))}<div class="mut">{LOG_LABEL[String(l.type)] ?? String(l.type)}{l.variantId ? ` · ${props.variants.find((v) => v.id === l.variantId)?.name ?? 'varian'}` : ''}{l.note ? ` · ${l.note}` : ''}</div></td>
+                      <td>{fmtWhen(Number(l.createdAt))}<div class="mut">{LOG_LABEL[String(l.type)] ?? String(l.type)}{l.variantId ? ` · ${props.variants.find((v) => v.id === l.variantId)?.name ?? 'varian'}` : ''}{l.note ? ` · ${l.note}` : ''}</div></td>
                       <td class={`num ${Number(l.qtyChange) < 0 ? 'bad-t' : ''}`}>{Number(l.qtyChange) > 0 ? '+' : ''}{num(Number(l.qtyChange))}</td>
                       <td class="num mut">→ {num(Number(l.stockAfter ?? 0))}</td>
                     </tr>
@@ -409,7 +421,7 @@ function VariantsSection(props: { product: Row; variants: Row[]; onAdjust: (v: R
               <Show when={can('viewCostProfit')}><div class="field"><label>Harga modal</label><MoneyInput value={cost()} onInput={setCost} /></div></Show>
               <div class="field"><label for="vs">{v === 'new' ? 'Stok awal' : 'Stok'}</label><input id="vs" name="stock" inputmode="numeric" value={v === 'new' ? '' : String(v.stock ?? 0)} placeholder="0" /></div>
               <div class="row-btns">
-                <Show when={v !== 'new'}><button type="button" class="btn bad" onClick={async () => { if (v !== 'new' && confirm(`Hapus varian ${v.name}?`)) { await deleteVariant(db()!, v.id); setEdit(null); } }}>Hapus</button></Show>
+                <Show when={v !== 'new'}><button type="button" class="btn bad" onClick={async () => { if (v !== 'new' && (await ask({ title: `Hapus varian ${v.name}?`, ok: 'Hapus varian', danger: true }))) { await deleteVariant(db()!, v.id); setEdit(null); } }}>Hapus</button></Show>
                 <span class="spacer" />
                 <button class="btn primary">Simpan</button>
               </div>
@@ -571,23 +583,27 @@ function StockInDialog(props: { products: Row[]; onClose: () => void; say: (m: s
       <div class="with-action">
         <input
           class="pos-search"
-          placeholder="Scan / ketik barcode, atau cari produk lalu Enter"
+          aria-label="Cari produk atau scan barcode" placeholder="Cari produk / scan barcode"
           autofocus
           value={q()}
-          onInput={(e) => setQ(e.currentTarget.value)}
+          onInput={(e) => { setQ(e.currentTarget.value); setError(''); }}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;
             e.preventDefault();
             const s = q().trim();
-            const pick = found().length === 1 ? found()[0] : undefined;
-            if (pick && !/^\d{6,}$/.test(s)) addExisting(pick);
-            else if (/^[0-9A-Za-z-]{4,}$/.test(s)) void resolve(s);
-            else setError(found().length ? 'Pilih produk dari daftar.' : 'Produk tidak ditemukan.');
+            const own = props.products.some((p) => String(p.barcode ?? '') === s);
+            if (own) void resolve(s);
+            else if (found().length === 1) addExisting(found()[0]!);
+            else if (found().length) {
+              setError(`Ada ${found().length} produk yang cocok. Ketuk salah satu.`);
+              queueMicrotask(() => document.querySelector<HTMLElement>('.pick-list .crow')?.focus());
+            } else if (/^(?=.*\d)[0-9A-Za-z-]{4,}$/.test(s)) void resolve(s); // berisi angka = barcode; nama biasa bukan
+            else setError(`"${s}" tidak ditemukan. Scan barcode-nya, atau buat lewat Tambah produk.`);
           }}
         />
         <ScanButton title="Scan barcode stok masuk" onCode={(c) => void resolve(c)} />
       </div>
-      <div class="clist" style={{ 'max-height': '160px' }}>
+      <div class="clist pick-list" style={{ 'max-height': '160px' }}>
         <For each={found()}>{(p) => <button class="crow" onClick={() => addExisting(p)}><b>{String(p.name)}</b><span class="mut small">Stok {num(Number(p.stock ?? 0))}</span></button>}</For>
       </div>
       <Show when={busy()}><p class="small mut">Mencari di Katalog Umum…</p></Show>
@@ -660,7 +676,7 @@ function NamesDialog(props: { title: string; rows: Row[]; onSave: (id: string | 
   return (
     <Modal title={props.title} onClose={props.onClose}>
       <form class="row-btns" onSubmit={add}>
-        <input class="pos-search" placeholder={`${props.title} baru`} value={name()} onInput={(e) => setName(e.currentTarget.value)} autofocus maxlength="60" />
+        <input class="pos-search" aria-label={`${props.title} baru`} placeholder={`${props.title} baru`} value={name()} onInput={(e) => setName(e.currentTarget.value)} autofocus maxlength="60" />
         <button class="btn primary">Tambah</button>
       </form>
       <div class="clist">
@@ -668,7 +684,7 @@ function NamesDialog(props: { title: string; rows: Row[]; onSave: (id: string | 
           {(r) => (
             <div class="crow">
               <input class="plain" value={String(r.name)} onChange={(e) => e.currentTarget.value.trim() && void props.onSave(r.id, e.currentTarget.value)} aria-label="Ubah nama" />
-              <button class="btn sm bad" onClick={() => confirm(`Hapus "${r.name}"? Produk yang memakainya tidak ikut terhapus.`) && void props.onDelete(r.id)}>Hapus</button>
+              <button class="btn sm bad" onClick={async () => { if (await ask({ title: `Hapus ${r.name}?`, text: 'Produk yang memakainya tidak ikut terhapus.', ok: 'Hapus', danger: true })) void props.onDelete(r.id); }}>Hapus</button>
             </div>
           )}
         </For>
@@ -690,7 +706,7 @@ function StockFlowDialog(props: { products: Row[]; variants: Row[]; onClose: () 
             <div class="m-row">
               <span class="m-row-text">
                 <span class="m-row-title">{names().get(String(l.productId)) ?? 'Produk'}{l.variantId ? ` · ${vnames().get(String(l.variantId)) ?? 'varian'}` : ''}</span>
-                <span class="m-row-sub">{fmtDateTime(Number(l.createdAt))} • {LOG_LABEL[String(l.type)] ?? String(l.type)}{l.note ? ` • ${l.note}` : ''}</span>
+                <span class="m-row-sub">{fmtWhen(Number(l.createdAt))} • {LOG_LABEL[String(l.type)] ?? String(l.type)}{l.note ? ` • ${l.note}` : ''}</span>
               </span>
               <span class="m-row-end">
                 <b class={Number(l.qtyChange) < 0 ? 'bad-t' : ''}>{Number(l.qtyChange) > 0 ? '+' : ''}{num(Number(l.qtyChange))}</b>

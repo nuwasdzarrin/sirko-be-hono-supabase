@@ -125,7 +125,7 @@ export async function receivePurchase(db: StoreDb, req: ReceiveRequest): Promise
       if (!s) throw new PosError('Supplier tak ditemukan.');
       await db.t('suppliers').update(s.id, touch(now, { debtBalance: Number(s.debtBalance ?? 0) + debtAdded }));
     }
-    if (req.walletId && paid > 0) await spendWithin(db, req.walletId, paid, now, { category: 'pembelian', refType: 'purchase', refId: p.id, note: `Kulakan ${refNo ?? p.id}` });
+    if (req.walletId && paid > 0) await spendWithin(db, req.walletId, paid, now, { category: 'pembelian', refType: 'purchase', refId: p.id, note: refNo ? `Kulakan ${refNo}` : 'Kulakan barang' });
     return { purchaseId: p.id, status, grandTotal: t.grandTotal, debtAdded };
   });
 }
@@ -183,6 +183,18 @@ export async function setPhysical(db: StoreDb, itemId: string, physicalQty: numb
     if (!it) throw new PosError('Baris opname tak ditemukan.');
     if ((await db.t('stock_opnames').get(String(it.opnameId)))?.status !== 'draft') throw new PosError('Sesi opname sudah difinalisasi.');
     await db.t('stock_opname_items').update(itemId, { physicalQty, diff: physicalQty - Number(it.systemQty), updatedAt: Date.now(), _dirty: DRAFT_LOCAL });
+  });
+}
+
+/** Batalkan sesi draft: stok tidak berubah, hitungan (hanya ada di perangkat ini) dibuang. */
+export async function cancelOpname(db: StoreDb, opnameId: string): Promise<void> {
+  await db.transaction('rw', ['stock_opnames', 'stock_opname_items'].map((n) => db.table(n)), async () => {
+    const o = await db.t('stock_opnames').get(opnameId);
+    if (!o) throw new PosError('Sesi opname tak ditemukan.');
+    if (o.status !== 'draft') throw new PosError('Opname yang sudah selesai tidak bisa dibatalkan.');
+    const now = Date.now();
+    await db.t('stock_opname_items').bulkDelete((await db.t('stock_opname_items').where('opnameId').equals(opnameId).toArray()).map((i) => i.id));
+    await db.t('stock_opnames').update(opnameId, touch(now, { deletedAt: now }));
   });
 }
 

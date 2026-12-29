@@ -4,7 +4,7 @@ import { storeDb, deleteStoreDb } from '../src/db/db';
 import { recomputeProducts, recomputeVariants, recomputeWallets } from '../src/db/ledger';
 import { setSetting } from '../src/pos/repo';
 import { createWallet } from '../src/finance/wallets';
-import { createOpname, deleteSupplier, finalizeOpname, nextCost, opnameSummary, paySupplierDebt, receivePurchase, saveSupplier, setPhysical } from '../src/buy/repo';
+import { cancelOpname, createOpname, deleteSupplier, finalizeOpname, nextCost, opnameSummary, paySupplierDebt, receivePurchase, saveSupplier, setPhysical } from '../src/buy/repo';
 import { push, type Call } from '../src/sync/sync';
 
 const BID = 'toko-beli';
@@ -75,6 +75,19 @@ describe('pembelian & hutang supplier', () => {
 });
 
 describe('stok opname', () => {
+  it('batal: hitungan dibuang, stok tetap; opname selesai tidak bisa dibatalkan', async () => {
+    const before = await db.t('products').toArray();
+    const id = await createOpname(db, null, 'BATAL');
+    const it0 = (await db.t('stock_opname_items').where('opnameId').equals(id).toArray())[0]!;
+    await setPhysical(db, it0.id, 1);
+    await cancelOpname(db, id);
+    expect((await db.t('stock_opnames').get(id))!.deletedAt).toBeTruthy();
+    expect(await db.t('stock_opname_items').where('opnameId').equals(id).count()).toBe(0);
+    expect(await db.t('products').toArray()).toEqual(before);
+    const done = await createOpname(db, null, 'JADI');
+    await finalizeOpname(db, done);
+    await expect(cancelOpname(db, done)).rejects.toThrow('tidak bisa dibatalkan');
+  });
   it('draft lokal (tak di-push) → hitung → final: stok = fisik, log adjustment ref opname, item terkirim', async () => {
     const id = await createOpname(db, null, 'OP-1');
     const items = await db.t('stock_opname_items').where('opnameId').equals(id).toArray();

@@ -2,7 +2,12 @@ import { For, Show } from 'solid-js';
 import { render } from 'solid-js/web';
 import type { Row, StoreDb } from '../db/db';
 import { METHOD_LABEL, rp, type PaymentMethod } from './calc';
-import { storeInfo } from './repo';
+import { getSetting, storeInfo } from './repo';
+import { isLogoData } from '../lib/logo';
+
+/** Setelan toko (ikut sinkron) berisi logo struk PNG 1-bit. Kunci sendiri: logo milik aplikasi HP
+ *  (`businesses.logo_path` = path file di HP itu) tidak tertimpa. */
+export const KEY_RECEIPT_LOGO = 'receipt_logo';
 
 /**
  * Struk — tata letak sama dengan struk PDF/thermal aplikasi HP (receipt_pdf.dart): nama toko,
@@ -12,6 +17,8 @@ import { storeInfo } from './repo';
  */
 
 export interface ReceiptData {
+  /** Logo hitam-putih (data URI PNG); null = tanpa logo. */
+  logo: string | null;
   storeName: string;
   storeAddress: string | null;
   storePhone: string | null;
@@ -39,7 +46,7 @@ export const fmtDateTime = (ms: number) => {
   return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`;
 };
 
-export async function loadReceipt(db: StoreDb, transactionId: string, fallbackStoreName: string): Promise<ReceiptData | null> {
+export async function loadReceipt(db: StoreDb, transactionId: string, fallbackStoreName: string, opts: { logo: boolean }): Promise<ReceiptData | null> {
   const tx = await db.t('transactions').get(transactionId);
   if (!tx) return null;
   const items = (await db.t('transaction_items').where('transactionId').equals(transactionId).toArray()).sort((a, b) => Number(a.createdAt) - Number(b.createdAt));
@@ -47,7 +54,9 @@ export async function loadReceipt(db: StoreDb, transactionId: string, fallbackSt
   const info = await storeInfo(db, fallbackStoreName);
   const preset = (await db.t('receipt_presets').toArray()).filter((p) => p.deletedAt == null).sort((a, b) => Number(b.isDefault === true) - Number(a.isDefault === true))[0];
   const customer: Row | undefined = tx.customerId ? await db.t('customers').get(String(tx.customerId)) : undefined;
+  const logo = opts.logo ? await getSetting(db, KEY_RECEIPT_LOGO) : null;
   return {
+    logo: isLogoData(logo) ? logo : null,
     storeName: info.name,
     storeAddress: info.address,
     storePhone: info.phone,
@@ -78,6 +87,7 @@ export function Receipt(props: { data: ReceiptData }) {
   const d = () => props.data;
   return (
     <div class={`receipt ${d().paper}`}>
+      <Show when={d().logo}><img class="r-logo" src={d().logo!} alt="" /></Show>
       <div class="r-c r-b r-store">{d().storeName}</div>
       <Show when={d().storeAddress}><div class="r-c">{d().storeAddress}</div></Show>
       <Show when={d().storePhone}><div class="r-c">{d().storePhone}</div></Show>
@@ -135,5 +145,7 @@ export function printReceipt(data: ReceiptData): void {
     window.removeEventListener('afterprint', cleanup);
   };
   window.addEventListener('afterprint', cleanup);
-  requestAnimationFrame(() => window.print());
+  // Logo harus selesai dimuat dulu, kalau tidak struk pertama tercetak tanpa logo.
+  const imgs = [...host.querySelectorAll('img')].map((i) => i.decode().catch(() => undefined));
+  void Promise.all(imgs).then(() => requestAnimationFrame(() => window.print()));
 }

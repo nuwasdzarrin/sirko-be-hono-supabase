@@ -112,7 +112,7 @@ const kaosL = (qty: number) => line(55000, qty, 0, 'nominal', { productId: P2, v
 describe('commitSale', () => {
   it('tunai: nota+item+bayar, stok & ledger, kas laci bersih, semua dirty', async () => {
     const r = await commitSale(db, { totals: cartOf([indomie(3), kaosL(1)]), payments: [{ method: 'cash', amount: 100000 }], cashierId: U1 });
-    expect(r.invoiceNo).toMatch(/^INV-\d{8}-0001$/);
+    expect(r.invoiceNo).toMatch(/^INV-[2-9A-Z]{3}-\d{8}-0001$/);
     expect(r.change).toBe(100000 - 65500);
     const tx = (await db.t('transactions').get(r.transactionId))!;
     expect(tx).toMatchObject({ status: 'paid', isCredit: false, grandTotal: 65500, paidTotal: 100000, changeTotal: 34500, cashierId: U1, _dirty: 1 });
@@ -133,10 +133,14 @@ describe('commitSale', () => {
 
   it('nomor invoice berurutan & melanjutkan nota hari ini yang sudah ada', async () => {
     const a = await commitSale(db, { totals: cartOf([indomie(1)]), payments: [{ method: 'qris', amount: 3500 }] });
-    const ymd = a.invoiceNo.slice(4, 12);
-    await db.t('transactions').put(base('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', { invoiceNo: `INV-${ymd}-0007`, status: 'paid' }));
+    const ymd = a.invoiceNo.slice(8, 16);
+    await db.t('transactions').put(base('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', { invoiceNo: `INV-${await db.meta<string>('invoice_device')}-${ymd}-0007`, status: 'paid' }));
     const b = await commitSale(db, { totals: cartOf([indomie(1)]), payments: [{ method: 'qris', amount: 3500 }] });
-    expect(b.invoiceNo).toBe(`INV-${ymd}-0008`);
+    expect(b.invoiceNo).toBe(`INV-${await db.meta<string>('invoice_device')}-${ymd}-0008`);
+    // Nota perangkat lain (kode berbeda) tidak memengaruhi urutan & tak mungkin bernomor sama.
+    await db.t('transactions').put(base('cccccccc-cccc-4ccc-8ccc-cccccccccccc', { invoiceNo: `INV-000-${ymd}-0099`, status: 'paid' }));
+    const c = await commitSale(db, { totals: cartOf([indomie(1)]), payments: [{ method: 'qris', amount: 3500 }] });
+    expect(c.invoiceNo.endsWith('-0009')).toBe(true);
     // Non-tunai tidak menyentuh kas.
     expect((await db.t('wallets').get(W1))!.balance).toBe(0);
   });

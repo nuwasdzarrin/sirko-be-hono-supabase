@@ -43,6 +43,8 @@ import close from '@material-design-icons/svg/outlined/close.svg?raw';
 import pauseCircle from '@material-design-icons/svg/outlined/pause_circle.svg?raw';
 import shoppingCart from '@material-design-icons/svg/outlined/shopping_cart.svg?raw';
 import removeShoppingCart from '@material-design-icons/svg/outlined/remove_shopping_cart.svg?raw';
+import deleteOutline from '@material-design-icons/svg/outlined/delete.svg?raw';
+import chevronLeft from '@material-design-icons/svg/outlined/chevron_left.svg?raw';
 import deleteSweep from '@material-design-icons/svg/outlined/delete_sweep.svg?raw';
 import personOutline from '@material-design-icons/svg/outlined/person_outline.svg?raw';
 import personAdd from '@material-design-icons/svg/outlined/person_add_alt_1.svg?raw';
@@ -86,7 +88,7 @@ const ICONS = {
   moreHoriz, moreVert, receiptLong, peopleAlt, people, wallet, storefront, localShipping, factCheck, badge,
   manageAccounts, cloudSync, cloudOff, settings, workspacePremium, bolt, chevronRight, logout, switchAccount,
   playCircle, stopCircle, moveToInbox, addBox, requestQuote, payments, trendingUp, schedule, warningAmber,
-  dateRange, search, close, pauseCircle, shoppingCart, removeShoppingCart, deleteSweep, personOutline,
+  dateRange, search, close, pauseCircle, shoppingCart, removeShoppingCart, deleteOutline, chevronLeft, deleteSweep, personOutline,
   personAdd, remove, add, localOffer, discount, arrowBack, tableView, pictureAsPdf, check, sync, category,
   straighten, supportAgent, menu, menuOpen, qrCodeScanner, cameraSwitch, history, collapseRight,
   menuBook, addAPhoto, editNote, verified, inbox, checkCircle, cancel, hourglassTop, send, photoCamera, photoLibrary, cloud,

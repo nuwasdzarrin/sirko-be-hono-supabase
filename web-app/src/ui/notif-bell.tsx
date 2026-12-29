@@ -1,10 +1,10 @@
+import { fmtWhen } from '../lib/format';
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { useNavigate } from '@solidjs/router';
 import { bills, payableBills, refreshBills, startBillsPolling } from '../cloud/billing';
 import { session, user } from '../state';
 import { daysLeft } from '../lib/plan';
 import { rp } from '../pos/calc';
-import { fmtDateTime } from '../pos/receipt';
 import { Icon, type IconName } from './icon';
 
 /**
@@ -51,7 +51,7 @@ export function NotifBell() {
       icon: 'hourglassTop',
       tone: 'warn',
       title: `Menunggu pembayaran · ${rp(b.total)}`,
-      body: `${b.title} — bayar sebelum ${fmtDateTime(b.expiresAt)}. Ketuk untuk membuka QR-nya.`,
+      body: `${b.title} — bayar sebelum ${fmtWhen(b.expiresAt)}. Ketuk untuk membuka QR-nya.`,
       at: b.createdAt,
       href: `/tagihan#tagihan-${b.id}`,
       action: true,
@@ -121,7 +121,7 @@ export function NotifBell() {
           <Show when={unread()}><span class="notif-dot">{unread() > 9 ? '9+' : unread()}</span></Show>
         </button>
         <Show when={open()}>
-          <div class="notif-panel" role="dialog" aria-label="Notifikasi">
+          <div class="notif-panel" role="dialog" aria-label="Notifikasi" tabindex="-1" ref={(el) => queueMicrotask(() => el.focus())} onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); root?.querySelector<HTMLElement>('.notif-btn')?.focus(); } }}>
             <div class="notif-head">
               <b>Notifikasi</b>
               <button class="btn text sm" onClick={() => go('/tagihan')}>Tagihan Sirko</button>

@@ -470,3 +470,12 @@ export async function savePaymentOptions(db: StoreDb, o: PaymentOptions): Promis
 }
 
 export const setRequireOpenBill = (db: StoreDb, on: boolean) => setSetting(db, 'require_open_bill', on ? 'true' : 'false');
+
+// ── Identitas toko (kepala struk) ────────────────────────────────────────────
+
+export async function saveStoreIdentity(db: StoreDb, v: { name: string; address: string; phone: string }): Promise<void> {
+  const b = (await db.t('business').toArray())[0];
+  if (!b) throw new PosError('Data toko belum tersinkron. Coba lagi sebentar.');
+  if (!v.name.trim()) throw new PosError('Nama toko wajib diisi.');
+  await db.t('business').update(b.id, touch(Date.now(), { name: v.name.trim(), address: blank(v.address), phone: blank(v.phone) }));
+}

@@ -51,7 +51,7 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   employeeSummary: 'Ringkasan karyawan',
   notificationSetting: 'Pengaturan notifikasi',
   settingCompany: 'Pengaturan toko',
-  recycleBin: 'Recycle Bin',
+  recycleBin: 'Lihat & pulihkan data terhapus',
   userService: 'Kelola karyawan',
   addUser: 'Tambah karyawan',
   administrator: 'Administrator',

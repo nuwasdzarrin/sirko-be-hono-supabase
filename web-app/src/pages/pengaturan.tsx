@@ -1,12 +1,14 @@
-import { createSignal, For, Show } from 'solid-js';
+import { createSignal, For, Show, untrack } from 'solid-js';
 import { createLive } from '../lib/live';
 import { ApiError } from '../lib/api';
 import { daysLeft } from '../lib/plan';
 import { changePassword } from '../session/auth';
 import { activeStore, db, online, session, syncNow, user } from '../state';
+import { Toast } from './ui';
 import { METHOD_LABEL, PAYMENT_METHODS, type PaymentMethod } from '../pos/calc';
 import { getBool, KEY_REQUIRE_OPEN_BILL, paymentOptions } from '../pos/repo';
-import { savePaymentOptions, setRequireOpenBill } from '../manage/repo';
+import { savePaymentOptions, saveStoreIdentity, setRequireOpenBill } from '../manage/repo';
+import { LogoStrukCard } from '../ui/logo-struk';
 import { APP_VERSION } from '../sync/sync';
 
 /** Pengaturan — isi sama dengan halaman Pengaturan aplikasi HP (toko, wajib shift, metode bayar, password). */
@@ -21,6 +23,18 @@ export function PengaturanPage() {
   };
   const plan = () => session()?.plan;
 
+  const saveStore = async (e: SubmitEvent) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget as HTMLFormElement);
+    try {
+      await saveStoreIdentity(db()!, { name: String(f.get('name') ?? ''), address: String(f.get('address') ?? ''), phone: String(f.get('phone') ?? '') });
+      void syncNow();
+      flash('Data toko disimpan.');
+    } catch (err) {
+      flash((err as Error).message);
+    }
+  };
+
   const toggleMethod = async (m: PaymentMethod, on: boolean) => {
     const cur = await paymentOptions(db()!); // baca terbaru: dua centang cepat tak saling menimpa
     const set = new Set(cur.methods);
@@ -33,16 +47,28 @@ export function PengaturanPage() {
   return (
     <>
       <h1>Pengaturan</h1>
-      <Show when={saved()}><div class="alert ok">{saved()}</div></Show>
+      
       <div class="cards settings">
         <div class="card">
           <h2>Toko</h2>
-          <p><b>{String(business()?.name ?? activeStore()?.name ?? '')}</b><br /><span class="mut small">{String(business()?.businessType ?? 'Toko')}</span></p>
           <p class="small mut">
-            Paket {plan()?.name === 'juragan' ? 'Juragan' : 'Warung'}
+            {String(business()?.businessType ?? 'Toko')} · Paket {plan()?.name === 'juragan' ? 'Juragan' : 'Warung'}
             <Show when={plan() && daysLeft(plan()!, Date.now()) !== null}> · {daysLeft(plan()!, Date.now())} hari lagi</Show>
           </p>
-          <p class="small mut">Ubah nama toko, logo struk & langganan lewat aplikasi Sirko di HP.</p>
+          <Show when={business()?.id} keyed fallback={<p class="mut small">Memuat data toko…</p>}>
+            {(_id) => {
+              const b = untrack(business)!; // salinan saat dibuka: sinkron latar belakang tak menimpa ketikan
+              return (
+              <form onSubmit={saveStore}>
+                <div class="field"><label for="tn">Nama toko</label><input id="tn" name="name" required maxlength="120" value={String(b.name ?? '')} /></div>
+                <div class="field"><label for="ta">Alamat (opsional)</label><input id="ta" name="address" maxlength="200" value={String(b.address ?? '')} /></div>
+                <div class="field"><label for="tp">No. HP / WA (opsional)</label><input id="tp" name="phone" inputmode="tel" maxlength="20" value={String(b.phone ?? '')} /></div>
+                <p class="small mut">Tercetak di bagian atas struk, juga di aplikasi HP.</p>
+                <button class="btn primary">Simpan data toko</button>
+              </form>
+              );
+            }}
+          </Show>
         </div>
 
         <div class="card">
@@ -53,9 +79,11 @@ export function PengaturanPage() {
           </label>
         </div>
 
+        <LogoStrukCard onSaved={flash} />
+
         <div class="card">
           <h2>Metode pembayaran</h2>
-          <p class="small mut">Metode yang tampil di layar Bayar komputer ini. Tunai selalu ada.</p>
+          <p class="small mut">Metode yang tampil di layar Bayar di perangkat ini. Tunai selalu ada.</p>
           <div class="perm-grid">
             <For each={PAYMENT_METHODS}>
               {(m) => <label class="check"><input type="checkbox" disabled={m === 'cash'} checked={opts().methods.includes(m)} onChange={(e) => void toggleMethod(m, e.currentTarget.checked)} /> {METHOD_LABEL[m]}</label>}
@@ -73,9 +101,10 @@ export function PengaturanPage() {
 
         <div class="card">
           <h2>Tentang</h2>
-          <p class="small mut">Sirko web {APP_VERSION}. Data toko tersimpan di browser ini & disinkronkan ke server. Kunjungi menu "Data & sinkron" untuk detail.</p>
+          <p class="small mut">Sirko web {APP_VERSION}. Data toko tersimpan di browser ini & disinkronkan ke server. Kunjungi menu "Sinkronisasi" untuk detail.</p>
         </div>
       </div>
+      <Toast msg={saved()} />
     </>
   );
 }
