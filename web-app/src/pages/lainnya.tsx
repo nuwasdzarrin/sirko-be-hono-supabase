@@ -68,6 +68,7 @@ export function LainnyaPage() {
         )}
       </For>
 
+      <CardTile href="/tutorial-penggunaan" icon="menuBook" title="Tutorial Penggunaan" sub="Cara pakai Sirko dari awal sampai ganti logo struk" external />
       <CardTile href="/kontak" icon="supportAgent" title="Hubungi Bantuan" sub="Chat WhatsApp Layanan Admin Sirko" external />
 
       <Show when={hasFeature('staff')}>
