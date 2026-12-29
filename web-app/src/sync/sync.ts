@@ -93,6 +93,17 @@ export async function applyPulled(db: StoreDb, tables: Record<string, Row[]>): P
           if (local._dirty === 1 && Number(local.updatedAt) >= Number(remote.updatedAt)) continue; // lokal lebih baru, belum di-push
           if (local._dirty !== 1 && Number(local.updatedAt) > Number(remote.updatedAt)) continue;
         }
+        // Pengaturan unik per key: baris buatan perangkat ini (id lain) digabung ke baris server.
+        if (table === 'app_settings' && remote.deletedAt == null) {
+          const twins = (await db.t(table).where('key').equals(String(remote.key)).toArray()).filter((x) => x.id !== remote.id && x.deletedAt == null);
+          await db.t(table).bulkDelete(twins.map((x) => x.id));
+          const newer = twins.filter((x) => x._dirty === 1 && Number(x.updatedAt) > Number(remote.updatedAt)).sort((a, b) => Number(b.updatedAt) - Number(a.updatedAt))[0];
+          if (newer) {
+            await db.t(table).put({ ...remote, value: newer.value, updatedAt: newer.updatedAt, _dirty: 1 });
+            written++;
+            continue;
+          }
+        }
         await db.t(table).put({ ...remote, _dirty: 0 });
         written++;
         if (table === 'products') touched.products.add(remote.id);

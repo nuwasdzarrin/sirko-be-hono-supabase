@@ -1,3 +1,6 @@
+import { isMobile } from '../lib/media';
+import { fmtWhen } from '../lib/format';
+import { ask } from '../ui/ask';
 import { createResource, createSignal, For, Show } from 'solid-js';
 import { useNavigate, useParams } from '@solidjs/router';
 import type { Row } from '../db/db';
@@ -7,10 +10,9 @@ import { rp } from '../pos/calc';
 import { PosError } from '../pos/repo';
 import { makeRange, walletCashFlow, type DateRange } from '../finance/report';
 import { createWallet, deleteWallet, deposit, renameWallet, transfer, WALLET_TYPE_LABEL, withdraw, type WalletType } from '../finance/wallets';
-import { fmtDateTime } from '../pos/receipt';
 import { RangeBar } from './laporan';
 import { Icon } from '../ui/icon';
-import { Modal, MoneyInput, Toast } from './ui';
+import { Empty, Modal, MoneyInput, Toast } from './ui';
 
 /** Kas & dompet — sama dengan menu Kas/Wallet HP (lihat: walletView; ubah: walletManagement). */
 
@@ -46,7 +48,7 @@ export function KasPage() {
         <div class="m-list">
             <For each={flows() ?? []} fallback={<div class="m-empty"><Icon name="wallet" size={48} /><b>Belum ada dompet</b></div>}>
               {(f) => (
-                <button class="m-row" classList={{ sel: params.id === f.walletId }} onClick={() => nav(`/kas/${f.walletId}`)}>
+                <button class="m-row" classList={{ sel: params.id === f.walletId }} onClick={() => nav(`/kas/${f.walletId}`, { scroll: isMobile() })}>
                   <span class="m-avatar"><Icon name="wallet" /></span>
                   <span class="m-row-text">
                     <span class="m-row-title">{f.name}</span>
@@ -57,9 +59,9 @@ export function KasPage() {
               )}
             </For>
           </div>
-          <Show when={manage()}><button class="m-fab" onClick={() => setDlg({ kind: 'new' })}><Icon name="add" />Dompet</button></Show>
+          <Show when={manage()}><button class="m-fab" onClick={() => setDlg({ kind: 'new' })}><Icon name="add" />Tambah dompet</button></Show>
       </section>
-      <Show when={sel()} keyed fallback={<aside class="split-detail mut empty">Pilih dompet untuk melihat mutasi.</aside>}>
+      <Show when={sel()} keyed fallback={<aside class="split-detail mut empty"><Empty icon="wallet" title="Pilih dompet" hint="Catat uang masuk, uang keluar & lihat riwayatnya di sini." /></aside>}>
         {(w) => <WalletDetail w={w} manage={manage()} onAct={(mode) => setDlg({ kind: 'move', w, mode })} onEdit={() => setDlg({ kind: 'edit', w })} onClose={() => nav('/kas')} />}
       </Show>
       <Show when={dlg()} keyed>
@@ -89,7 +91,7 @@ function WalletDetail(props: { w: Row; manage: boolean; onAct: (m: 'in' | 'out' 
       <div class="row-btns">
         <h2 style={{ margin: 0 }}>{String(props.w.name)}</h2>
         <span class="spacer" />
-        <button class="x" aria-label="Tutup" onClick={props.onClose}>×</button>
+        <button class="x" aria-label="Tutup" onClick={props.onClose}><Icon name="close" /></button>
       </div>
       <div class="paysum" style={{ margin: '10px 0' }}><div class="kv"><span>Saldo</span><b>{rp(Number(props.w.balance ?? 0))}</b></div></div>
       <Show when={props.manage}>
@@ -107,10 +109,10 @@ function WalletDetail(props: { w: Row; manage: boolean; onAct: (m: 'in' | 'out' 
             {(m) => (
               <tr>
                 <td>
-                  {fmtDateTime(Number(m.datetime))}
+                  {fmtWhen(Number(m.datetime))}
                   <div class="mut">
                     {m.type === 'transfer' ? (sign(m) > 0 ? `Transfer dari ${names().get(String(m.walletId)) ?? '—'}` : `Transfer ke ${names().get(String(m.targetWalletId)) ?? '—'}`) : m.type === 'in' ? 'Masuk' : 'Keluar'}
-                    {m.category ? ` · ${m.category}` : ''}{m.note ? ` · ${m.note}` : ''}
+                    {m.category ? ` · ${m.category}` : ''}{m.note ? ` · ${String(m.note).replace(/\s*[0-9a-f]{8}-[0-9a-f-]{27}$/i, ' barang')}` : ''}
                   </div>
                 </td>
                 <td class={`num ${sign(m) < 0 ? 'bad-t' : ''}`}>{sign(m) > 0 ? '+' : '−'}{rp(Number(m.amount))}</td>
@@ -143,7 +145,7 @@ function WalletDialog(props: { w: Row | null; onClose: () => void; onDone: (m: s
     }
   };
   const remove = async () => {
-    if (!props.w || !confirm(`Hapus dompet ${props.w.name}?`)) return;
+    if (!props.w || !(await ask({ title: `Hapus dompet ${props.w.name}?`, ok: 'Hapus dompet', danger: true }))) return;
     try {
       await deleteWallet(db()!, props.w.id);
       props.onDone('Dompet dihapus.');

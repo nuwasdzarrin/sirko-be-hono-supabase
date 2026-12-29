@@ -40,8 +40,8 @@ export const MORE: NavItem[] = [
   { path: '/transaksi', label: 'Riwayat Transaksi', icon: 'receiptLong', perm: 'transactionList' },
   { path: '/katalog', label: 'Katalog Umum', icon: 'menuBook', perm: 'productManagement' },
   { path: '/pelanggan', label: 'Pelanggan', icon: 'peopleAlt', perm: 'customerManagement' },
-  { path: '/shift', label: 'Shift / Bill', icon: 'pointOfSale', perm: 'transactionList' },
-  { path: '/kas', label: 'Kas / Wallet', icon: 'wallet', perm: 'walletView' },
+  { path: '/shift', label: 'Shift Kasir', icon: 'schedule', perm: 'transactionList' },
+  { path: '/kas', label: 'Kas & Dompet', icon: 'wallet', perm: 'walletView' },
   { path: '/pembelian/supplier', label: 'Supplier', icon: 'storefront', perm: 'productManagement', exact: true },
   { path: '/pembelian', label: 'Pembelian', icon: 'localShipping', perm: 'productManagement', exact: true },
   { path: '/pembelian/opname', label: 'Stok Opname', icon: 'factCheck', perm: 'productManagement', exact: true },
@@ -50,6 +50,20 @@ export const MORE: NavItem[] = [
   { path: '/data', label: 'Sinkronisasi', icon: 'cloudSync', perm: 'settingCompany' },
   { path: '/pengaturan', label: 'Pengaturan', icon: 'settings', perm: 'settingCompany' },
 ];
+
+/** Kelompok menu di sidebar komputer (isi = MORE + OWNER, dikelompokkan agar cepat dicari). */
+const pick = (...paths: string[]) => paths.map((p) => [...MORE, ...OWNER].find((i) => i.path === p)!);
+export const GROUPS: Array<{ title: string; items: NavItem[] }> = [
+  { title: 'Penjualan', items: pick('/transaksi', '/pelanggan', '/shift') },
+  { title: 'Barang', items: pick('/pembelian', '/pembelian/supplier', '/pembelian/opname', '/katalog') },
+  { title: 'Keuangan & tim', items: pick('/kas', '/karyawan', '/ringkasan-karyawan') },
+  { title: 'Akun Sirko', items: pick('/toko', '/langganan', '/ppob/poin', '/tagihan') },
+  { title: 'Lainnya', items: pick('/pengaturan', '/data') },
+];
+
+/** Menu di rel ringkas (layar laptop/tablet): muat tanpa digulir; sisanya lewat "Lainnya". */
+export const RAIL: NavItem[] = pick('/transaksi', '/shift', '/pelanggan', '/pembelian', '/kas', '/pengaturan')
+  .map((i) => (i.path === '/pembelian' ? { ...i, exact: false } : i)); // Supplier & Stok opname = tab di Pembelian
 
 export const allowed = (i: NavItem, can: (p: Permission) => boolean, isOwner: boolean) =>
   (!i.ownerOnly || isOwner) && (!i.perm || can(i.perm));
@@ -72,9 +86,9 @@ const TITLES: Array<[RegExp, string, string]> = [
   [/^\/pelanggan\/.+/, 'Detail Pelanggan', '/pelanggan'],
   [/^\/pelanggan$/, 'Pelanggan', ''],
   [/^\/kas\/.+/, 'Detail Kas', '/kas'],
-  [/^\/kas$/, 'Kas / Wallet', ''],
+  [/^\/kas$/, 'Kas & Dompet', ''],
   [/^\/karyawan$/, 'Karyawan', ''],
-  [/^\/shift$/, 'Shift / Bill', ''],
+  [/^\/shift$/, 'Shift Kasir', ''],
   [/^\/katalog\/usulan$/, 'Usulan Saya', '/katalog'],
   [/^\/katalog$/, 'Katalog Umum', ''],
   [/^\/ringkasan-karyawan$/, 'Ringkasan Karyawan', ''],
@@ -83,7 +97,9 @@ const TITLES: Array<[RegExp, string, string]> = [
   [/^\/pembelian/, 'Pembelian', ''],
   [/^\/ppob\/poin$/, 'Poin Sirko', ''],
   [/^\/ppob\/riwayat$/, 'Riwayat PPOB', ''],
-  [/^\/ppob/, 'PPOB', ''],
+  [/^\/ppob/, 'Poin Sirko', ''],
+  [/^\/toko\/laporan/, 'Laporan Gabungan', '/toko'],
+  [/^\/toko\/transfer/, 'Transfer Stok', '/toko'],
   [/^\/toko/, 'Toko Saya', ''],
   [/^\/langganan$/, 'Paket Juragan', ''],
   [/^\/tagihan$/, 'Tagihan Sirko', ''],

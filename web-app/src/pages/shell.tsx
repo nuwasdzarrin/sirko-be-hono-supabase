@@ -1,7 +1,9 @@
-import { createResource, For, Show, type ParentProps } from 'solid-js';
-import { A, useNavigate } from '@solidjs/router';
+import { ask } from '../ui/ask';
+import { createEffect, createResource, ErrorBoundary, For, on, onCleanup, onMount, Show, type ParentProps } from 'solid-js';
+import { A, useLocation, useNavigate } from '@solidjs/router';
 import { SYNC_TABLES } from '../db/db';
-import { DesktopSidebar, DesktopTopBar, MobileAppBar, MobileNav, MobileSubBar, sidebarOpen, useFocusClass } from '../ui/app-shell';
+import { DesktopSidebar, DesktopTopBar, MobileAppBar, MobileNav, sidebarOpen, useFocusClass } from '../ui/app-shell';
+import { Icon } from '../ui/icon';
 import { Beranda } from './beranda';
 import { db, online, signOut, sync, syncNow, unsyncedEverywhere, user } from '../state';
 
@@ -13,28 +15,54 @@ export async function confirmLogout(nav: (to: string, o?: { replace?: boolean })
   const warn = n
     ? `Masih ada ${n} perubahan yang BELUM tersinkron${online() ? ' (akan dicoba dikirim dulu)' : ' dan tidak ada internet — perubahan itu akan HILANG'}.\n\n`
     : '';
-  if (!confirm(`${warn}Keluar akan menghapus semua data toko dari browser ini. Lanjutkan?`)) return;
+  if (!(await ask({ title: 'Keluar dari Sirko?', text: `${warn}Data toko di browser ini dihapus dan diambil lagi saat Anda masuk.`, ok: 'Keluar', danger: true }))) return;
   await signOut();
   nav('/masuk', { replace: true });
+}
+
+/** Satu halaman rusak tidak boleh mengosongkan aplikasi: jelaskan, beri jalan keluar, menu tetap hidup.
+ * Reset ditunda satu putaran: halaman baru harus sudah terpasang, bukan halaman rusak yang dicoba lagi. */
+function PageError(props: { err: unknown; reset: () => void }) {
+  const loc = useLocation();
+  createEffect(on(() => loc.pathname, () => setTimeout(props.reset, 0), { defer: true }));
+  onMount(() => console.error(props.err));
+  return (
+    <div class="m-empty" role="alert">
+      <Icon name="warningAmber" size={56} />
+      <b>Halaman ini gagal dibuka</b>
+      <span>Data dan transaksi Anda tetap aman di perangkat ini. Muat ulang untuk mencoba lagi; pilihan tampilan Kasir ikut dikembalikan ke awal.</span>
+      <button class="btn primary big" onClick={() => {
+        // Pilihan tampilan (chip, keranjang kecil) dikembalikan ke awal; data toko tidak disentuh.
+        for (const k of ['sirko.terlaris', 'sirko.cartMin']) try { localStorage.removeItem(k); } catch { /* mode privat */ }
+        location.reload();
+      }}><Icon name="sync" size={18} />Muat ulang</button>
+    </div>
+  );
 }
 
 export function Shell(props: ParentProps) {
   const nav = useNavigate();
   const focus = useFocusClass();
+  // HP: tombol tambah mengecil jadi ikon saat daftar digulir, supaya tidak menutupi isi baris.
+  const onScroll = () => document.body.classList.toggle('scrolled', scrollY > 24);
+  onMount(() => addEventListener('scroll', onScroll, { passive: true }));
+  onCleanup(() => removeEventListener('scroll', onScroll));
   return (
     <div class="shell" classList={{ 'm-focus': focus(), 'd-collapsed': !sidebarOpen() }}>
       <DesktopSidebar onLogout={() => void confirmLogout(nav)} />
       <div class="main">
         <DesktopTopBar />
         <MobileAppBar />
-        <MobileSubBar />
         <Show when={sync.needsLogin}>
           <div class="alert warn">
             Sesi toko ini di server berakhir. Data tetap aman di browser, tapi belum bisa sinkron.{' '}
             <Show when={user()?.isOwner}><A href="/masuk">Masuk lagi</A></Show>
           </div>
         </Show>
-        <div class="content">{props.children}</div>
+        <Show when={online() && sync.running && !sync.lastAt}>
+          <div class="first-sync" role="status"><span class="spin" />Mengambil data toko… Sebentar ya, produk dan transaksi segera tampil.</div>
+        </Show>
+        <main class="content"><ErrorBoundary fallback={(err, reset) => <PageError err={err} reset={reset} />}>{props.children}</ErrorBoundary></main>
         <MobileNav />
       </div>
     </div>
@@ -45,6 +73,16 @@ export function Shell(props: ParentProps) {
 export function HomePage() {
   return <Beranda />;
 }
+
+/** Nama tabel sinkron dalam bahasa sehari-hari. */
+const TABLE_LABEL: Record<string, string> = {
+  business: 'Data toko', users: 'Karyawan', units: 'Satuan', categories: 'Kategori', customers: 'Pelanggan', suppliers: 'Supplier',
+  products: 'Produk', product_variants: 'Varian produk', wholesale_prices: 'Harga grosir', wallets: 'Dompet kas', wallet_transactions: 'Mutasi kas',
+  app_settings: 'Pengaturan', transactions: 'Transaksi', transaction_items: 'Barang terjual', payments: 'Pembayaran', stock_logs: 'Catatan stok',
+  bills: 'Shift kasir', credit_payments: 'Pembayaran hutang', installments: 'Cicilan', purchases: 'Pembelian', purchase_items: 'Barang dibeli',
+  stock_opnames: 'Stok opname', stock_opname_items: 'Hitungan opname', receipt_presets: 'Format struk',
+};
+const tableLabel = (t: string) => TABLE_LABEL[t] ?? t.replace(/_/g, ' ');
 
 /** Isi data toko di browser + status sinkron per tabel. */
 export function DataPage() {
@@ -78,30 +116,32 @@ export function DataPage() {
   return (
     <>
       <h1>Data & sinkron</h1>
-      <p class="mut" style={{ margin: '0 0 16px' }}>
-        Data toko tersimpan di browser ini, jadi aplikasi tetap jalan tanpa internet. Perubahan dikirim otomatis ke server saat online.
-      </p>
-      <div style={{ display: 'flex', gap: '8px', 'margin-bottom': '16px', 'align-items': 'center' }}>
+      <div class="card sync-hero">
+        <Icon name={!online() ? 'cloudOff' : sync.running || sync.dirty || sync.rejected ? 'cloudSync' : 'checkCircle'} size={40} />
+        <span class="m-row-text">
+          <b>{!online() ? 'Sedang offline' : sync.running ? 'Sedang menyinkron…' : sync.rejected ? `${sync.rejected} data ditolak server` : sync.dirty ? `${sync.dirty} perubahan menunggu dikirim` : 'Semua data sudah tersinkron'}</b>
+          <span class="mut">Terakhir: {fmtTime(sync.lastAt)}. Aplikasi tetap jalan tanpa internet; perubahan dikirim otomatis saat online.</span>
+        </span>
         <button class="btn primary" disabled={sync.running || !online()} onClick={() => void syncNow({ full: true })}>
           {sync.running ? 'Menyinkron…' : 'Sinkron sekarang'}
         </button>
-        <span class="mut small">Terakhir: {fmtTime(sync.lastAt)}</span>
       </div>
       <Show when={sync.error}><div class="alert err">{sync.error}</div></Show>
       <Show when={(errors() ?? []).length}>
         <div class="alert err">
           <b>Ditolak server</b> (tidak dikirim ulang otomatis):
           <ul>
-            <For each={errors()}>{(e) => <li class="small">{e.table} · {e.id.slice(0, 8)} — {e.err}</li>}</For>
+            <For each={errors()}>{(e) => <li class="small">{tableLabel(e.table)} · {e.id.slice(0, 8)} — {e.err}</li>}</For>
           </ul>
         </div>
       </Show>
       <div class="card">
+        <h2>Isi data di browser ini</h2>
         <table class="list">
-          <thead><tr><th>Tabel</th><th class="num">Baris</th><th class="num">Belum tersinkron</th><th class="num">Ditolak</th></tr></thead>
+          <thead><tr><th>Data</th><th class="num">Jumlah</th><th class="num">Belum terkirim</th><th class="num">Ditolak</th></tr></thead>
           <tbody>
             <For each={rows()} fallback={<tr><td colspan="4" class="mut">Belum ada data.</td></tr>}>
-              {(r) => <tr><td>{r.table}</td><td class="num">{r.total}</td><td class="num">{r.dirty || '—'}</td><td class="num">{r.rejected || '—'}</td></tr>}
+              {(r) => <tr><td>{tableLabel(r.table)}</td><td class="num">{r.total}</td><td class="num">{r.dirty || '—'}</td><td class="num">{r.rejected || '—'}</td></tr>}
             </For>
           </tbody>
         </table>

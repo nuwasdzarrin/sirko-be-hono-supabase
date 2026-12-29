@@ -1,10 +1,11 @@
+import { fmtWhen } from '../lib/format';
+import { ask } from '../ui/ask';
 import { createSignal, For, onMount, Show } from 'solid-js';
 import { A } from '@solidjs/router';
 import { bills, billsError, payableBills, refreshBills, type Bill, type BillStatus } from '../cloud/billing';
 import { cancelTopup } from '../cloud/ppob';
 import { online } from '../state';
 import { rp } from '../pos/calc';
-import { fmtDateTime } from '../pos/receipt';
 import { ApiError } from '../lib/api';
 import { Icon } from '../ui/icon';
 import { QrisPay } from '../ui/qris-pay';
@@ -30,13 +31,13 @@ export function StatusBadge(props: { status: BillStatus }) {
   return <span class={`bill-status ${STATUS_CLASS[props.status]}`}>{STATUS_LABEL[props.status]}</span>;
 }
 
-const sub = (b: Bill) => [b.kind === 'topup' ? b.storeName ?? 'Poin Sirko' : 'Langganan akun', fmtDateTime(b.createdAt)].join(' · ');
+const sub = (b: Bill) => [b.kind === 'topup' ? b.storeName ?? 'Poin Sirko' : 'Langganan akun', fmtWhen(b.createdAt)].join(' · ');
 
 function PendingBill(props: { b: Bill }) {
   const [err, setErr] = createSignal('');
   const [busy, setBusy] = createSignal(false);
   const cancel = async () => {
-    if (!confirm('Batalkan tagihan top-up ini? QR-nya tidak bisa dipakai lagi.')) return;
+    if (!(await ask({ title: 'Batalkan tagihan top-up ini?', text: 'QR-nya tidak bisa dipakai lagi.', ok: 'Batalkan tagihan', cancel: 'Kembali', danger: true }))) return;
     setBusy(true);
     try {
       await cancelTopup(props.b.id);
@@ -126,7 +127,7 @@ export function TagihanPage() {
                   <span class="m-row-title">{b.title}</span>
                   <span class="m-row-sub">
                     {sub(b)}
-                    {b.paidAt ? ` · lunas ${fmtDateTime(b.paidAt)}` : ''}
+                    {b.paidAt ? ` · lunas ${fmtWhen(b.paidAt)}` : ''}
                     {b.note && b.status === 'rejected' ? ` · ${b.note}` : ''}
                   </span>
                 </span>

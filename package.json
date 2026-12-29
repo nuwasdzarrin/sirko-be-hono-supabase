@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "node --env-file=.env --import tsx --watch src/dev-server.ts",
+    "dev:salinan": "node --env-file=.env.salinan --import ./scripts/no-outbound.mjs --import tsx src/server.ts",
     "start": "node --env-file=.env --import tsx src/server.ts",
     "migrate": "node --env-file=.env --import tsx src/db/migrate-cli.ts",
     "seed:site": "node --env-file=.env --import tsx src/db/seed-site.ts",

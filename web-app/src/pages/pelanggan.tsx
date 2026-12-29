@@ -1,3 +1,6 @@
+import { isMobile } from '../lib/media';
+import { fmtDate, fmtWhen } from '../lib/format';
+import { ask } from '../ui/ask';
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { useNavigate, useParams, useSearchParams } from '@solidjs/router';
 import type { Row } from '../db/db';
@@ -6,13 +9,11 @@ import { can, db, syncNow } from '../state';
 import { METHOD_LABEL, rp, type PaymentMethod } from '../pos/calc';
 import { PosError } from '../pos/repo';
 import { createInstallmentPlan, deleteCustomer, installmentStatus, outstandingFor, payDebt, restoreCustomer, saveCustomer } from '../manage/repo';
-import { fmtDateTime } from '../pos/receipt';
-import { Modal, MoneyInput, Toast } from './ui';
+import { Empty, Modal, MoneyInput, Toast } from './ui';
 import { Icon } from '../ui/icon';
 
 const live = (r: Row) => r.deletedAt == null;
 const msg = (e: unknown) => (e instanceof PosError ? e.message : `Gagal: ${(e as Error).message}`);
-const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 const toDateInput = (ms: number) => {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -56,7 +57,7 @@ export function PelangganPage() {
             </button>
           </Show>
           <div class="m-toolbar">
-            <input class="pos-search" placeholder="Cari nama atau telepon…" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
+            <input class="pos-search" aria-label="Cari nama atau telepon…" placeholder="Cari nama atau telepon…" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
           </div>
           <div class="m-chiprow">
             <button class={`chip ${filter() === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>Semua</button>
@@ -64,9 +65,9 @@ export function PelangganPage() {
             <Show when={can('recycleBin')}><button class={`chip ${filter() === 'deleted' ? 'on' : ''}`} onClick={() => setFilter('deleted')}>Terhapus</button></Show>
           </div>
           <div class="m-list">
-            <For each={list().slice(0, 500)} fallback={<div class="m-empty"><Icon name="people" size={48} /><b>Belum ada pelanggan</b><span class="small">Tambah pelanggan dengan tombol di bawah</span></div>}>
+            <For each={list().slice(0, 500)} fallback={<div class="m-empty"><Icon name="people" size={48} /><b>Belum ada pelanggan</b><span class="small">Tambah pelanggan untuk mencatat kasbon</span></div>}>
               {(c) => (
-                <button class="m-row" classList={{ sel: params.id === c.id }} onClick={() => nav(`/pelanggan/${c.id}`)}>
+                <button class="m-row" classList={{ sel: params.id === c.id }} onClick={() => nav(`/pelanggan/${c.id}`, { scroll: isMobile() })}>
                   <span class="m-avatar">{String(c.name ?? '?').trim().charAt(0).toUpperCase()}</span>
                   <span class="m-row-text">
                     <span class="m-row-title">{String(c.name)}</span>
@@ -79,9 +80,9 @@ export function PelangganPage() {
               )}
             </For>
           </div>
-          <button class="m-fab" onClick={() => nav('/pelanggan/baru')}><Icon name="personAdd" />Pelanggan</button>
+          <button class="m-fab" onClick={() => nav('/pelanggan/baru')}><Icon name="personAdd" />Tambah pelanggan</button>
         </section>
-      <Show when={params.id} keyed fallback={<aside class="split-detail mut empty">Pilih pelanggan untuk melihat hutang & riwayat.</aside>}>
+      <Show when={params.id} keyed fallback={<aside class="split-detail mut empty"><Empty icon="people" title="Pilih pelanggan" hint="Hutang, cicilan & riwayat bayarnya tampil di sini." /></aside>}>
         {(id) => <CustomerDetail id={id === 'baru' ? null : id} onDone={(nid, m) => { if (m) say(m); nav(nid ? `/pelanggan/${nid}` : '/pelanggan'); void syncNow(); }} />}
       </Show>
       <Toast msg={toast()} />
@@ -133,7 +134,7 @@ function CustomerDetail(props: { id: string | null; onDone: (id: string | null, 
       <div class="row-btns">
         <h2 style={{ margin: 0 }}>{props.id ? String(c()?.name ?? '…') : 'Pelanggan baru'}</h2>
         <span class="spacer" />
-        <button class="x" aria-label="Tutup" onClick={() => props.onDone(null)}>×</button>
+        <button class="x" aria-label="Tutup" onClick={() => props.onDone(null)}><Icon name="close" /></button>
       </div>
       <Show when={c()?.deletedAt != null}>
         <div class="alert warn">Pelanggan ini terhapus. <button class="btn sm" onClick={async () => { await restoreCustomer(db()!, props.id!); props.onDone(props.id, 'Pelanggan dipulihkan.'); }}>Pulihkan</button></div>
@@ -164,7 +165,7 @@ function CustomerDetail(props: { id: string | null; onDone: (id: string | null, 
           <div class="field full"><label for="ct">Catatan</label><input id="ct" name="note" maxlength="200" value={String(cf()?.note ?? '')} /></div>
           <div class="row-btns full">
             <Show when={props.id && c()?.deletedAt == null}>
-              <button type="button" class="btn bad" onClick={async () => { if (confirm(`Hapus pelanggan "${c()?.name}"?${debt() ? ` Masih ada hutang ${rp(debt())}.` : ''}`)) { await deleteCustomer(db()!, props.id!); props.onDone(null, 'Pelanggan dihapus.'); } }}>Hapus</button>
+              <button type="button" class="btn bad" onClick={async () => { if (await ask({ title: `Hapus pelanggan ${c()?.name}?`, text: debt() ? `Masih ada hutang ${rp(debt())}.` : undefined, ok: 'Hapus', danger: true })) { await deleteCustomer(db()!, props.id!); props.onDone(null, 'Pelanggan dihapus.'); } }}>Hapus</button>
             </Show>
             <span class="spacer" />
             <Show when={props.id}><button type="button" class="btn" onClick={() => setEditing(false)}>Batal</button></Show>
@@ -219,7 +220,7 @@ function CustomerDetail(props: { id: string | null; onDone: (id: string | null, 
           <table class="list small">
             <tbody>
               <For each={payments()} fallback={<tr><td class="mut">Belum ada pembayaran.</td></tr>}>
-                {(p) => <tr><td>{fmtDateTime(Number(p.datetime))}<div class="mut">{METHOD_LABEL[p.method as PaymentMethod] ?? String(p.method)}{p.note ? ` · ${p.note}` : ''}</div></td><td class="num">{rp(Number(p.amount))}</td></tr>}
+                {(p) => <tr><td>{fmtWhen(Number(p.datetime))}<div class="mut">{METHOD_LABEL[p.method as PaymentMethod] ?? String(p.method)}{p.note ? ` · ${p.note}` : ''}</div></td><td class="num">{rp(Number(p.amount))}</td></tr>}
               </For>
             </tbody>
           </table>

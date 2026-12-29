@@ -12,7 +12,7 @@ export function RingkasanKaryawanPage() {
   return (
     <div class="report">
       <RangeBar range={range()} onChange={setRange} />
-      <div class="m-list">
+      <div class="card flush list-card"><div class="m-list">
         <For each={rows()} fallback={<p class="m-caption">Belum ada transaksi pada rentang ini.</p>}>
           {(r) => (
             <div class="m-row">
@@ -25,7 +25,7 @@ export function RingkasanKaryawanPage() {
             </div>
           )}
         </For>
-      </div>
+      </div></div>
     </div>
   );
 }

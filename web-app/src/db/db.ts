@@ -42,6 +42,8 @@ const EXTRA_INDEX: Record<string, string[]> = {
 export interface HeldSale {
   id: string;
   label: string;
+  /** Nama antrean dari kasir ("Ibu baju merah"): hanya untuk daftar tertunda, tidak ikut ke catatan nota. */
+  name?: string;
   cashierId: string | null;
   cart: unknown;
   itemCount: number;

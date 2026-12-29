@@ -1,9 +1,11 @@
-import { createResource, createSignal, For, Show } from 'solid-js';
+import { fmtDate } from '../lib/format';
+import { createEffect, createResource, createSignal, For, Show } from 'solid-js';
 import { activeStore, can, db, sync, user } from '../state';
 import { METHOD_LABEL, num, rp, type PaymentMethod } from '../pos/calc';
 import { buildReport, download, makeRange, toCsv, type DateRange, type Preset, type ReportBundle } from '../finance/report';
 import { fmtDateTime } from '../pos/receipt';
 import { Icon } from '../ui/icon';
+import { showActiveChip } from '../ui/chip-scroller';
 
 /** Laporan — isi & rumus sama dengan layar Laporan + Dashboard + Shift aplikasi HP. */
 
@@ -13,7 +15,7 @@ const ymd = (ms: number) => {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const dmy = (ms: number) => new Date(ms).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+const dmy = fmtDate;
 
 type Tab = 'jual' | 'laba' | 'kas' | 'stok' | 'produk';
 
@@ -21,16 +23,20 @@ export function RangeBar(props: { range: DateRange; onChange: (r: DateRange) => 
   const [start, setStart] = createSignal(ymd(props.range.from));
   const [end, setEnd] = createSignal(ymd(props.range.to - 1));
   const custom = () => makeRange('custom', new Date(), { start: new Date(`${start()}T00:00:00`), end: new Date(`${end()}T00:00:00`) });
+  let row: HTMLDivElement | undefined;
+  createEffect(() => { void props.range.preset; showActiveChip(row); });
   return (
     <div class="filters no-print">
       {/* HP: DateRangeBar (ChoiceChip berjajar, bisa digeser) */}
-        <div class="m-chiprow m-range">
+        <div class="m-chiprow m-range" ref={row}>
           <For each={PRESETS}>{([p, l]) => <button class={`chip ${props.range.preset === p ? 'on' : ''}`} onClick={() => props.onChange(p === 'custom' ? custom() : makeRange(p))}>{l}</button>}</For>
         </div>
       <Show when={props.range.preset === 'custom'}>
+        <div class="m-daterow">
         <input type="date" class="sel" value={start()} onChange={(e) => { setStart(e.currentTarget.value); props.onChange(custom()); }} aria-label="Dari tanggal" />
-        <span class="mut">s/d</span>
+        <span>–</span>
         <input type="date" class="sel" value={end()} onChange={(e) => { setEnd(e.currentTarget.value); props.onChange(custom()); }} aria-label="Sampai tanggal" />
+        </div>
       </Show>
     </div>
   );
@@ -84,10 +90,10 @@ export function LaporanPage() {
       <RangeBar range={range()} onChange={setRange} />
       <p class="m-period no-print">Periode: {period()}</p>
         <div class="m-export no-print">
-          <button class="btn" onClick={exportCsv} disabled={!report()}><Icon name="tableView" size={18} />Export XLSX</button>
-          <button class="btn" onClick={() => window.print()}><Icon name="pictureAsPdf" size={18} />Export PDF</button>
+          <button class="btn" onClick={exportCsv} disabled={!report()}><Icon name="tableView" size={18} />Unduh laporan (Excel)</button>
+          <button class="btn" onClick={() => window.print()}><Icon name="pictureAsPdf" size={18} />Cetak / simpan PDF</button>
+          <button class="btn" onClick={() => void exportTx()}><Icon name="receiptLong" size={18} />Unduh daftar transaksi</button>
         </div>
-        <button class="btn text sm m-export-tx no-print" onClick={() => void exportTx()}>Ekspor daftar transaksi (CSV)</button>
       <div class="seg tabs no-print">
         <For each={tabs()}>{([k, l]) => <button class={tab() === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>}</For>
       </div>
@@ -132,7 +138,7 @@ function ProfitTab(props: { b: ReportBundle }) {
       <p class="small mut">Laba = pendapatan setelah diskon item & transaksi − modal tersimpan per item.</p>
       <table class="list"><tbody>
         <KV k="Pendapatan (setelah diskon)" v={rp(p().revenue)} />
-        <KV k="HPP (Σ modal · qty)" v={rp(p().cost)} />
+        <KV k="Modal barang terjual (HPP)" v={rp(p().cost)} />
         <KV k="Laba kotor" v={rp(p().grossProfit)} b />
         <KV k="Margin" v={`${p().marginPercent.toFixed(1)}%`} />
       </tbody></table>
@@ -158,7 +164,7 @@ function StockTab(props: { b: ReportBundle }) {
   const s = () => props.b.stockFlow;
   return (
     <div class="card">
-      <Show when={s().entryCount} fallback={<p class="mut">Belum ada mutasi stok pada periode ini.</p>}>
+      <Show when={s().entryCount} fallback={<p class="mut">Belum ada perubahan stok pada periode ini.</p>}>
         <table class="list"><tbody>
           <For each={Object.entries(s().qtyByType)}>{([t, q]) => <KV k={LOG_LABEL[t] ?? t} v={`${q > 0 ? '+' : ''}${num(q)}`} />}</For>
           <KV k="Jumlah catatan" v={num(s().entryCount)} b />

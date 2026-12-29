@@ -99,3 +99,12 @@ describe('kas & dompet (salinan WalletRepository)', () => {
     expect(((await db.t('wallets').get(b)) as Row).deletedAt).toBeTypeOf('number');
   });
 });
+
+describe('nomor nota ringkas', () => {
+  it('membuang tanggal, nomor lama & kode perangkat tetap terbaca', async () => {
+    const { shortInvoice } = await import('../src/lib/format');
+    expect(shortInvoice('INV-QXF-20261229-0001')).toBe('INV-QXF-0001');
+    expect(shortInvoice('INV-20261229-0012')).toBe('INV-0012');
+    expect(shortInvoice('ABC')).toBe('ABC');
+  });
+});

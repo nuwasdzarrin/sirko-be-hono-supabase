@@ -1,8 +1,9 @@
-import { createEffect, createMemo, createResource, createSignal, For, Index, onCleanup, onMount, Show } from 'solid-js';
-import type { Row, StoreDb } from '../db/db';
+import { ask, askText } from '../ui/ask';
+import { createEffect, createMemo, createResource, createSignal, For, Index, on, onCleanup, onMount, Show } from 'solid-js';
+import type { HeldSale, Row, StoreDb } from '../db/db';
 import { createLive } from '../lib/live';
 import { uuid } from '../lib/crypto';
-import { activeStore, can, db, online, syncNow, user } from '../state';
+import { activeStore, can, db, hasFeature, online, syncNow, user } from '../state';
 import { ApiError } from '../lib/api';
 import { CATEGORY_LABEL, listOrders, normalizeMeter, normalizePhone, plnInquiry, ppobNoteTag, ppobProducts, ppobStatus, processLine, receiptName, type PpobCategory, type PpobOutcome, type PpobProduct } from '../cloud/ppob';
 import type { CartLine } from '../pos/calc';
@@ -16,11 +17,13 @@ import {
   paymentOptions, PosError, resumeHeld, storeInfo, tiersFor, type BillSummary, type CommitResult,
 } from '../pos/repo';
 import { loadReceipt, printReceipt, Receipt, type ReceiptData } from '../pos/receipt';
-import { Modal, MoneyInput, Toast } from './ui';
+import { Modal, modalOpen, MoneyInput, Toast, type ToastAction } from './ui';
+import type { CartSnapshot } from '../pos/repo';
 import { useNavigate } from '@solidjs/router';
 import { isMobile } from '../lib/media';
 import { Icon } from '../ui/icon';
 import { ScanButton } from '../ui/scanner';
+import { ChipScroller } from '../ui/chip-scroller';
 
 const live = (r: Row) => r.deletedAt == null;
 
@@ -28,21 +31,23 @@ type Dialog =
   | { kind: 'variant'; product: Row }
   | { kind: 'line'; key: string }
   | { kind: 'txDiscount' }
-  | { kind: 'customer'; thenPay?: boolean }
-  | { kind: 'pay'; credit?: boolean }
+  | { kind: 'customer'; thenPay?: PayRow[] }
+  | { kind: 'pay'; credit?: boolean; rows?: PayRow[] }
   | { kind: 'done'; result: CommitResult | null; receipt: ReceiptData | null; outcomes: PpobOutcome[] }
   | { kind: 'held' }
-  | { kind: 'shift' }
+  | { kind: 'shift'; beforePay?: boolean }
   | null;
+
+const BEST = '__terlaris__';
 
 export function KasirPage() {
   const [dialog, setDialog] = createSignal<Dialog>(null);
-  const [toast, setToast] = createSignal<{ msg: string; kind: 'ok' | 'err' | 'warn' }>({ msg: '', kind: 'ok' });
+  const [toast, setToast] = createSignal<{ msg: string; kind: 'ok' | 'err' | 'warn'; action?: ToastAction }>({ msg: '', kind: 'ok' });
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
-  const say = (msg: string, kind: 'ok' | 'err' | 'warn' = 'ok') => {
-    setToast({ msg, kind });
+  const say = (msg: string, kind: 'ok' | 'err' | 'warn' = 'ok', action?: ToastAction) => {
+    setToast({ msg, kind, action });
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => setToast({ msg: '', kind }), 3500);
+    toastTimer = setTimeout(() => setToast({ msg: '', kind }), action ? 8000 : 3500);
   };
 
   // Keranjang & konfigurasi pajak/pembulatan milik toko aktif.
@@ -53,12 +58,18 @@ export function KasirPage() {
     void storeInfo(d, activeStore()?.name ?? 'Toko').then((s) => setPosConfig(s.config));
   });
 
-  const products = createLive(db, async (d) => (await d.t('products').toArray()).filter((p) => live(p) && p.isActive !== false).sort((a, b) => String(a.name).localeCompare(String(b.name))), [] as Row[]);
-  const variants = createLive(db, async (d) => (await d.t('product_variants').toArray()).filter(live), [] as Row[]);
+  // Produk, varian & aturan stok dibaca SEKALIGUS: urutan kartu tidak bergeser setelah tampil (salah ketuk).
+  const catalog = createLive(db, async (d) => ({
+    products: (await d.t('products').toArray()).filter((p) => live(p) && p.isActive !== false).sort((a, b) => String(a.name).localeCompare(String(b.name))),
+    variants: (await d.t('product_variants').toArray()).filter(live),
+    settings: { allowNegative: await getBool(d, KEY_ALLOW_NEGATIVE_STOCK), requireBill: await getBool(d, KEY_REQUIRE_OPEN_BILL) },
+  }), null as null | { products: Row[]; variants: Row[]; settings: { allowNegative: boolean; requireBill: boolean } });
+  const products = () => catalog()?.products ?? [];
+  const variants = () => catalog()?.variants ?? [];
+  const settings = () => catalog()?.settings ?? { allowNegative: false, requireBill: false };
   const categories = createLive(db, async (d) => (await d.t('categories').toArray()).filter(live).sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0)), [] as Row[]);
   const customers = createLive(db, async (d) => (await d.t('customers').toArray()).filter(live).sort((a, b) => String(a.name).localeCompare(String(b.name))), [] as Row[]);
   const heldCount = createLive(db, (d) => d.held_sales.count(), 0);
-  const settings = createLive(db, async (d) => ({ allowNegative: await getBool(d, KEY_ALLOW_NEGATIVE_STOCK), requireBill: await getBool(d, KEY_REQUIRE_OPEN_BILL) }), { allowNegative: false, requireBill: false });
   const bill = createLive(() => { const d = db(); const u = user(); return d && u ? { d, u: u.id } : null; }, ({ d, u }) => openBillFor(d, u), null as Row | null);
 
   const variantsOf = createMemo(() => {
@@ -70,14 +81,32 @@ export function KasirPage() {
     return m;
   });
 
-  const [query, setQuery] = createSignal('');
-  const [cat, setCat] = createSignal<string>('');
-  const filtered = createMemo(() => {
-    const q = query().trim().toLowerCase();
-    return products().filter((p) => (!cat() || p.categoryId === cat()) && (!q || String(p.name).toLowerCase().includes(q) || String(p.barcode ?? '').includes(q) || (variantsOf().get(p.id) ?? []).some((v) => String(v.barcode ?? '') === q)));
-  });
-
   const stockOf = (p: Row) => (p.hasVariants === true ? (variantsOf().get(p.id) ?? []).reduce((s, v) => s + Number(v.stock ?? 0), 0) : Number(p.stock ?? 0));
+
+  // Terlaris 30 hari (id produk → jumlah terjual), untuk chip "Terlaris".
+  const soldMap = createLive(db, async (d) => {
+    const ids = (await d.t('transactions').where('datetime').above(Date.now() - 30 * 86_400_000).toArray()).filter((t) => t.deletedAt == null && t.status !== 'void').map((t) => t.id);
+    const m = new Map<string, number>();
+    for (const i of await d.t('transaction_items').where('transactionId').anyOf(ids).toArray()) if (i.productId) m.set(String(i.productId), (m.get(String(i.productId)) ?? 0) + Number(i.qty ?? 0));
+    return m;
+  }, null as Map<string, number> | null);
+  const sold = () => soldMap() ?? new Map<string, number>();
+
+  const [query, setQuery] = createSignal('');
+  const [cat, setCatRaw] = createSignal<string>(localStorage.getItem('sirko.terlaris') === '1' ? BEST : '');
+  const setCat = (v: string) => {
+    setCatRaw(v);
+    try { localStorage.setItem('sirko.terlaris', v === BEST ? '1' : '0'); } catch { /* mode privat */ }
+  };
+  const loaded = () => !!catalog() && (cat() !== BEST || !!soldMap());
+  const filtered = createMemo(() => {
+    if (!loaded()) return [];
+    const q = query().trim().toLowerCase();
+    const best = cat() === BEST && !q && sold().size > 0; // mencari = selalu dari semua produk
+    const empty = (p: Row) => Number(stockOf(p) <= 0 && !settings().allowNegative);
+    const pool = best ? products().filter((p) => sold().has(p.id)).sort((a, b) => empty(a) - empty(b) || sold().get(b.id)! - sold().get(a.id)!) : [...products()].sort((a, b) => empty(a) - empty(b)); // barang habis di belakang
+    return pool.filter((p) => (!cat() || cat() === BEST || p.categoryId === cat()) && (!q || String(p.name).toLowerCase().includes(q) || String(p.barcode ?? '').includes(q) || (variantsOf().get(p.id) ?? []).some((v) => String(v.barcode ?? '') === q)));
+  });
 
   const add = async (p: Row, variant?: Row) => {
     const d = db();
@@ -96,6 +125,7 @@ export function KasirPage() {
   const nav = useNavigate();
   // HP: keranjang = bottom sheet (CartPanel di showModalBottomSheet), dibuka lewat FAB keranjang.
   const [cartOpen, setCartOpen] = createSignal(false);
+  const [noteOpen, setNoteOpen] = createSignal(false);
   // Desktop: keranjang bisa diminimalkan jadi ikon (seperti FAB keranjang aplikasi HP) agar daftar
   // produk lega di layar kecil. Pilihan diingat di browser ini.
   const [cartMin, setCartMinRaw] = createSignal(localStorage.getItem('sirko.cartMin') === '1');
@@ -106,7 +136,10 @@ export function KasirPage() {
   // Tab Fisik | PPOB (PosScreen aplikasi): PPOB = panel jual langsung di halaman, bukan dialog.
   const [tab, setTab] = createSignal<'fisik' | 'ppob'>('fisik');
   createEffect(() => {
-    if (!cart.lines.length) setCartOpen(false);
+    if (!cart.lines.length) {
+      setCartOpen(false);
+      setNoteOpen(false);
+    }
   });
 
   /** Enter di kotak cari = scan barcode (scanner USB mengetik + Enter) atau satu-satunya hasil. */
@@ -129,7 +162,7 @@ export function KasirPage() {
 
   // Pintasan keyboard: F2 cari · F4 pelanggan · F8 bayar · F9 tunda.
   const onKey = (e: KeyboardEvent) => {
-    if (dialog()) return;
+    if (dialog() || modalOpen()) return;
     if (e.key === 'F2') { e.preventDefault(); focusSearch(); }
     else if (e.key === 'F4') { e.preventDefault(); setDialog({ kind: 'customer' }); }
     else if (e.key === 'F8') { e.preventDefault(); startPay(); }
@@ -142,6 +175,7 @@ export function KasirPage() {
   onCleanup(() => document.removeEventListener('keydown', onKey));
   createEffect(() => {
     if (!dialog()) queueMicrotask(focusSearch);
+    else setToast({ msg: '', kind: 'ok' }); // pesan lama tidak boleh menutupi tombol dialog
   });
 
   const customer = () => customers().find((c) => c.id === cart.customerId) ?? null;
@@ -149,8 +183,7 @@ export function KasirPage() {
   const startPay = () => {
     if (!cart.lines.length) return say('Keranjang masih kosong.', 'warn');
     if (settings().requireBill && !bill()) {
-      setDialog({ kind: 'shift' });
-      return say('Buka shift dulu sebelum bertransaksi.', 'warn');
+      return setDialog({ kind: 'shift', beforePay: true });
     }
     setDialog({ kind: 'pay' });
   };
@@ -158,15 +191,15 @@ export function KasirPage() {
   const hold = async () => {
     const d = db();
     if (!d || !cart.lines.length) return;
-    await holdSale(d, snapshot(), totals().grandTotal, user()?.id ?? null);
+    const id = await holdSale(d, snapshot(), totals().grandTotal, user()?.id ?? null);
     clearCart();
-    say('Transaksi ditunda.');
+    say('Transaksi ditunda.', 'ok', { label: 'Beri nama', run: () => { setToast({ msg: '', kind: 'ok' }); void renameHeld(id); } });
   };
 
   const resume = async (id: string) => {
     const d = db();
     if (!d) return;
-    if (cart.lines.length && !confirm('Keranjang sekarang akan diganti dengan transaksi tertunda. Lanjutkan? (Tunda dulu keranjang ini bila masih dipakai.)')) return;
+    if (cart.lines.length && !(await ask({ title: 'Ganti keranjang sekarang?', text: 'Keranjang yang sedang diisi akan diganti transaksi tertunda. Tunda dulu bila masih dipakai.', ok: 'Ganti keranjang', danger: true }))) return;
     const s = await resumeHeld(d, id);
     if (s) restoreCart(s);
     setDialog(null);
@@ -217,7 +250,7 @@ export function KasirPage() {
       });
       clearCart();
       void syncNow();
-      setDialog({ kind: 'done', result, receipt: await loadReceipt(d, result.transactionId, activeStore()?.name ?? 'Toko'), outcomes });
+      setDialog({ kind: 'done', result, receipt: await loadReceipt(d, result.transactionId, activeStore()?.name ?? 'Toko', { logo: hasFeature('receipt_branding') }), outcomes });
       return null;
     } catch (e) {
       return e instanceof PosError ? e.message : `Gagal menyimpan: ${(e as Error).message}`;
@@ -238,7 +271,7 @@ export function KasirPage() {
           <input
             ref={searchEl}
             class="pos-search"
-            placeholder={isMobile() ? 'Cari nama atau barcode…' : 'Cari nama / scan barcode lalu Enter  (F2)'}
+            placeholder={isMobile() ? 'Cari produk…' : 'Cari atau scan barcode (F2)'}
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
             onKeyDown={(e) => {
@@ -248,25 +281,35 @@ export function KasirPage() {
             aria-label="Cari produk atau scan barcode"
           />
           <ScanButton title="Scan barcode" onCode={(c) => { setQuery(c); void onSearchEnter(); }} />
-          <button class="m-icon-btn" title="Transaksi tertunda" onClick={() => setDialog({ kind: 'held' })}>
-                <Icon name="pauseCircle" />
-                <Show when={heldCount()}><span class="m-badge">{heldCount()}</span></Show>
-              </button>
-              <button class="m-icon-btn" title="Riwayat transaksi" onClick={() => nav('/transaksi')}><Icon name="receiptLong" /></button>
+          <button class="pos-tool" title="Transaksi tertunda" onClick={() => setDialog({ kind: 'held' })}>
+            <Icon name="pauseCircle" /><span>Tertunda</span>
+            <Show when={heldCount()}><b class="pos-tool-n">{heldCount()}</b></Show>
+          </button>
+          <button class="pos-tool" title="Riwayat transaksi" onClick={() => nav('/transaksi')}><Icon name="receiptLong" /><span>Riwayat</span></button>
         </div>
-        <Show when={categories().length}>
-          <div class="chips">
+        <Show when={categories().length || sold().size}>
+          <ChipScroller>
             <button class={`chip ${!cat() ? 'on' : ''}`} onClick={() => setCat('')}>Semua</button>
+            <Show when={sold().size}><button class={`chip ${cat() === BEST ? 'on' : ''}`} onClick={() => setCat(BEST)}>Terlaris</button></Show>
             <For each={categories()}>{(c) => <button class={`chip ${cat() === c.id ? 'on' : ''}`} onClick={() => setCat(c.id)}>{String(c.name)}</button>}</For>
-          </div>
+          </ChipScroller>
         </Show>
         <div class="grid">
-          <For each={filtered().slice(0, 200)} fallback={<p class="mut">{products().length ? 'Tidak ada produk yang cocok.' : 'Belum ada produk. Tambahkan produk dari aplikasi HP (atau menu Produk di Fase 3).'}</p>}>
+          <For each={filtered().slice(0, 200)} fallback={
+            <Show when={loaded()}><div class="m-empty">
+              <Icon name={products().length ? 'search' : 'inventory2'} size={48} />
+              <b>{products().length ? 'Tidak ada produk yang cocok' : 'Belum ada produk'}</b>
+              <Show when={products().length} fallback={<Show when={can('addProduct')}><button class="btn primary" onClick={() => nav('/produk/baru')}><Icon name="add" size={18} />Tambah produk</button></Show>}>
+                <button class="btn" onClick={() => { setQuery(''); setCat(''); }}>Tampilkan semua produk</button>
+              </Show>
+            </div></Show>
+          }>
             {(p) => {
               const s = () => stockOf(p);
+              const inCart = () => cart.lines.reduce((n, l) => (!l.ppob && l.productId === p.id ? n + l.qty : n), 0);
               return (
                 <button class={`pcard ${p.needsPrice === true ? 'np' : ''} ${s() <= 0 && p.hasVariants !== true && !settings().allowNegative ? 'out' : ''}`} onClick={() => void add(p)}>
-                  <span class="pimg"><Icon name="inventory2" size={36} /></span>
+                  <Show when={inCart()}><span class="pqty" aria-label={`${num(inCart())} di keranjang`}>{num(inCart())}</span></Show>
                   <span class="pname">{String(p.name)}</span>
                   <span class="pprice">{p.needsPrice === true ? 'Perlu harga' : p.hasVariants === true ? `${(variantsOf().get(p.id) ?? []).length} varian` : rp(Number(p.sellingPrice ?? 0))}</span>
                   <span class={`pstock ${s() <= 0 ? 'bad' : s() <= Number(p.minStock ?? 0) ? 'warn' : ''}`}>{s() <= 0 ? 'Stok habis' : `Stok ${num(s())}`}</span>
@@ -282,15 +325,11 @@ export function KasirPage() {
       <Show when={isMobile()}>
         <Show when={cartOpen()}><div class="m-sheet-bg" onClick={() => setCartOpen(false)} /></Show>
         <Show when={!cartOpen()}>
-          <button class="m-fab round m-cart-fab" title="Keranjang" onClick={() => cart.lines.length ? setCartOpen(true) : say('Keranjang masih kosong.', 'warn')}>
-            <Icon name="shoppingCart" />
-            <Show when={totals().itemCount}><span class="m-badge">{num(totals().itemCount)}</span></Show>
-          </button>
           <Show when={cart.lines.length}>
             <div class="m-cartbar">
               <button class="m-cartbar-sum" onClick={() => setCartOpen(true)}>
-                <span class="small">{num(totals().itemCount)} item</span>
-                <b>{rp(totals().grandTotal)}</b>
+                <Icon name="shoppingCart" />
+                <span><b>{rp(totals().grandTotal)}</b><span class="small">Lihat {num(totals().itemCount)} item</span></span>
               </button>
               <button class="btn primary" onClick={startPay}><Icon name="payments" size={18} />Bayar</button>
             </div>
@@ -317,7 +356,7 @@ export function KasirPage() {
               <b>Keranjang</b>
               <span>({num(totals().itemCount)})</span>
               <span class="spacer" />
-              <button class="btn text sm" disabled={!cart.lines.length} onClick={() => confirm('Kosongkan keranjang?') && clearCart()}>
+              <button class="btn text sm" disabled={!cart.lines.length} onClick={async () => { if (await ask({ title: 'Kosongkan keranjang?', text: `${num(totals().itemCount)} item akan dihapus dari keranjang.`, ok: 'Kosongkan', danger: true })) clearCart(); }}>
                 <Icon name="deleteSweep" size={18} />Kosongkan
               </button>
               <button class="m-icon-btn sm d-cart-min" title="Minimalkan keranjang" aria-label="Minimalkan keranjang" onClick={() => setCartMin(true)}>
@@ -326,7 +365,7 @@ export function KasirPage() {
             </div>
             <button class="m-cart-cust" title="Pilih pelanggan (F4)" onClick={() => setDialog({ kind: 'customer' })}>
               <Icon name="personOutline" size={20} />
-              <Show when={customer()} fallback={<span class="mut">Pilih pelanggan (untuk hutang)</span>}>
+              <Show when={customer()} fallback={<span>Pilih pelanggan <span class="mut">(untuk kasbon)</span></span>}>
                 <b>{String(customer()!.name)}</b>
                 <Show when={Number(customer()!.debtBalance ?? 0) > 0}><span class="small bad-t">Hutang {rp(Number(customer()!.debtBalance))}</span></Show>
               </Show>
@@ -344,46 +383,48 @@ export function KasirPage() {
               return (
                 <div class="m-line">
                     <div class="m-line-r1">
-                      <button class="m-line-name" onClick={() => setDialog({ kind: 'line', key: k })}>{r.line.nameSnapshot}</button>
-                      <button class="m-icon-btn sm" aria-label="Hapus item" onClick={() => removeLine(k)}><Icon name="close" size={18} /></button>
+                      <button class="m-line-name" title="Ubah jumlah / diskon" onClick={() => setDialog({ kind: 'line', key: k })}>{r.line.nameSnapshot}</button>
+                      <b class="m-line-total">{rp(r.lineTotal)}</b>
                     </div>
                     <div class="m-line-r2">
-                      <span class="small">
-                        {rp(r.effectiveUnitPrice)}
-                        <Show when={r.appliedWholesale}> <span class="m-grosir">Grosir</span></Show>
+                      <span class="m-line-info">
+                        <span class="small mut">{rp(r.effectiveUnitPrice)}<Show when={r.appliedWholesale}> <span class="m-grosir">Grosir</span></Show></span>
+                        <button class="m-disc-btn" onClick={() => setDialog({ kind: 'line', key: k })}>
+                          <Icon name="localOffer" size={16} />{r.discount ? `-${rp(r.discount)}` : 'Diskon'}
+                        </button>
                       </span>
-                      <Show when={over()}><span class="small bad-t">Stok tinggal {r.line.availableStock}</span></Show>
                       <span class="spacer" />
+                      <button class="m-icon-btn sm m-line-del" title="Hapus item" aria-label={`Hapus ${r.line.nameSnapshot}`} onClick={() => removeLine(k)}><Icon name="deleteOutline" size={20} /></button>
                       <Show when={!r.line.ppob} fallback={<span class="m-ppob-tag"><Icon name="bolt" size={16} />PPOB</span>}>
                         <button class="m-step" aria-label="Kurangi" onClick={() => setQty(k, r.line.qty - 1)}><Icon name="remove" size={18} /></button>
-                        <b class="m-qty">{num(r.line.qty)}</b>
+                        <button class="m-qty" title="Ketik jumlah" aria-label={`Jumlah ${num(r.line.qty)}, ketuk untuk mengetik`} onClick={() => setDialog({ kind: 'line', key: k })}>{num(r.line.qty)}</button>
                         <button class="m-step" aria-label="Tambah" onClick={() => setQty(k, r.line.qty + 1)}><Icon name="add" size={18} /></button>
                       </Show>
                     </div>
-                    <div class="m-line-r3">
-                      <button class="m-disc-btn" onClick={() => setDialog({ kind: 'line', key: k })}>
-                        <Icon name="localOffer" size={16} />{r.discount ? `Diskon -${rp(r.discount)}` : 'Diskon'}
-                      </button>
-                      <b>{rp(r.lineTotal)}</b>
-                    </div>
+                    <Show when={over()}><p class="m-line-warn">Stok tinggal {num(r.line.availableStock)}</p></Show>
                   </div>
               );
             }}
           </For>
         </div>
         <div class="sum">
-          <div class="kv"><span>Subtotal</span><span>{rp(totals().subtotal)}</span></div>
-          <button class="kv link" onClick={() => setDialog({ kind: 'txDiscount' })}>
-            <span><Icon name="discount" size={16} /> Diskon transaksi</span>
-            <span class="m-ink">{totals().discountTotal ? `-${rp(totals().discountTotal)}` : 'Rp0'}</span>
-          </button>
+          <Show when={cart.lines.length}>
+            <div class="sum-tools">
+              <button class="btn sm" onClick={() => setDialog({ kind: 'txDiscount' })}><Icon name="discount" size={18} />{totals().discountTotal ? 'Ubah diskon' : 'Diskon'}</button>
+              <Show when={!noteOpen() && !cart.note}><button class="btn sm" onClick={() => setNoteOpen(true)}><Icon name="editNote" size={18} />Catatan</button></Show>
+            </div>
+          </Show>
+          <Show when={cart.lines.length && (noteOpen() || cart.note)}>
+            <input class="note" placeholder="Catatan untuk nota ini" aria-label="Catatan" ref={(el) => noteOpen() && !cart.note && queueMicrotask(() => el.focus())} value={cart.note} onChange={(e) => setNote(e.currentTarget.value)} maxlength="200" />
+          </Show>
+          <Show when={totals().discountTotal || totals().taxTotal || totals().roundingAdjustment}><div class="kv"><span>Subtotal</span><span>{rp(totals().subtotal)}</span></div></Show>
+          <Show when={totals().discountTotal}><div class="kv"><span>Diskon</span><span>-{rp(totals().discountTotal)}</span></div></Show>
           <Show when={totals().taxTotal}><div class="kv"><span>Pajak{totals().grandTotalBeforeRounding === totals().subtotal - totals().discountTotal ? ' (termasuk)' : ''}</span><span>{rp(totals().taxTotal)}</span></div></Show>
           <Show when={totals().roundingAdjustment}><div class="kv"><span>Pembulatan</span><span>{rp(totals().roundingAdjustment)}</span></div></Show>
           <div class="kv total"><span>Total</span><span>{rp(totals().grandTotal)}</span></div>
-          <input class="note" placeholder="Catatan (opsional)" value={cart.note} onChange={(e) => setNote(e.currentTarget.value)} maxlength="200" />
           <div class="m-cart-actions">
               <button class="btn big" title="Tunda (F9)" disabled={!cart.lines.length} onClick={() => void hold()}><Icon name="pauseCircle" size={18} />Tunda</button>
-              <button class="btn primary big" title="Bayar (F8)" disabled={!cart.lines.length} onClick={startPay}><Icon name="payments" size={18} />Bayar&nbsp; {rp(totals().grandTotal)}</button>
+              <button class="btn primary big" title="Bayar (F8)" disabled={!cart.lines.length} onClick={startPay}><Icon name="payments" size={20} />Bayar</button>
             </div>
         </div>
       </aside>
@@ -399,19 +440,19 @@ export function KasirPage() {
             case 'txDiscount':
               return <TxDiscountDialog onClose={close} />;
             case 'customer':
-              return <CustomerDialog customers={customers()} onPick={(id) => { setCustomer(id); setDialog(d.thenPay ? { kind: 'pay', credit: true } : null); }} onClose={() => setDialog(d.thenPay ? { kind: 'pay', credit: true } : null)} />;
+              return <CustomerDialog customers={customers()} onPick={(id) => { setCustomer(id); setDialog(d.thenPay ? { kind: 'pay', credit: true, rows: d.thenPay } : null); }} onClose={() => setDialog(d.thenPay ? { kind: 'pay', credit: true, rows: d.thenPay } : null)} />;
             case 'pay':
-              return <PayDialog customer={customer()} initialCredit={d.credit} onPay={pay} onPickCustomer={() => setDialog({ kind: 'customer', thenPay: true })} onClose={close} />;
+              return <PayDialog customer={customer()} initialCredit={d.credit} initialRows={d.rows} onPay={pay} onPickCustomer={(rows) => setDialog({ kind: 'customer', thenPay: rows })} onClose={close} />;
             case 'done':
               return <DoneDialog result={d.result} receipt={d.receipt} outcomes={d.outcomes} onClose={close} />;
             case 'held':
               return <HeldDialog onResume={resume} onClose={close} />;
             case 'shift':
-              return <ShiftDialog bill={bill()} onClose={close} say={say} />;
+              return <ShiftDialog bill={bill()} note={d.beforePay ? 'Toko ini mewajibkan buka shift sebelum berjualan.' : undefined} onClose={close} say={say} />;
           }
         }}
       </Show>
-      <Toast msg={toast().msg} kind={toast().kind} />
+      <Toast msg={toast().msg} kind={toast().kind} action={toast().action} />
     </div>
   );
 }
@@ -453,8 +494,16 @@ function LineDialog(props: { lineKey: string; onClose: () => void }) {
   const [qty, setQ] = createSignal(line()?.qty ?? 1);
   const [type, setType] = createSignal<DiscountType>(line()?.discountType ?? 'nominal');
   const [value, setValue] = createSignal(line()?.discountValue ?? 0);
+  // Dasar = harga sesuai jumlah yang sedang diketik (termasuk harga grosir).
+  const gross = () => {
+    const l = line();
+    if (!l) return 0;
+    const tier = [...l.wholesaleTiers].filter((t) => qty() >= t.minQty).sort((a, b) => b.minQty - a.minQty)[0];
+    return qty() * (tier?.price ?? l.unitPrice);
+  };
   const save = (e: Event) => {
     e.preventDefault();
+    if (type() === 'nominal' && value() > gross() && qty() > 0) return;
     setLineDiscount(props.lineKey, type(), value());
     setQty(props.lineKey, qty());
     props.onClose();
@@ -473,6 +522,7 @@ function LineDialog(props: { lineKey: string; onClose: () => void }) {
           <div class="field">
             <label>Diskon item</label>
             <DiscountFields type={type()} value={value()} onType={setType} onValue={setValue} />
+            <DiscountPreview base={gross()} type={type()} value={value()} label="Jadi" />
           </div>
           <div class="row-btns">
             <button type="button" class="btn bad" onClick={() => { removeLine(props.lineKey); props.onClose(); }}>Hapus item</button>
@@ -493,13 +543,26 @@ function TxDiscountDialog(props: { onClose: () => void }) {
       <form onSubmit={(e) => { e.preventDefault(); setTxDiscount(type(), value()); props.onClose(); }}>
         <p class="small mut">Diterapkan ke subtotal, sebelum pajak.</p>
         <DiscountFields type={type()} value={value()} onType={setType} onValue={setValue} autofocus />
+        <DiscountPreview base={totals().subtotal} type={type()} value={value()} label="Total jadi" />
         <div class="row-btns">
           <button type="button" class="btn" onClick={() => { setTxDiscount('nominal', 0); props.onClose(); }}>Hapus diskon</button>
           <span class="spacer" />
-          <button class="btn primary" type="submit">Simpan</button>
+          <button class="btn primary" type="submit" disabled={type() === 'nominal' && value() > totals().subtotal}>Simpan</button>
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** Hasil diskon langsung terlihat; salah ketik nol (diskon > harga) ditolak, bukan diam-diam jadi Rp0. */
+function DiscountPreview(props: { base: number; type: DiscountType; value: number; label: string }) {
+  const cut = () => (props.type === 'percent' ? Math.round((props.base * props.value) / 100) : props.value);
+  return (
+    <Show when={props.value > 0}>
+      <Show when={cut() <= props.base} fallback={<div class="alert err small" role="alert">Diskon melebihi harga ({rp(props.base)}). Periksa angkanya.</div>}>
+        <p class="pay-hint disc-preview">{rp(props.base)} − {rp(cut())} · {props.label} <b>{rp(props.base - cut())}</b></p>
+      </Show>
+    </Show>
   );
 }
 
@@ -533,7 +596,7 @@ function CustomerDialog(props: { customers: Row[]; onPick: (id: string | null) =
           </form>
         }
       >
-        <input class="pos-search" placeholder="Cari nama / no. HP" autofocus value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
+        <input class="pos-search" aria-label="Cari nama / no. HP" placeholder="Cari nama / no. HP" autofocus value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
         <div class="clist">
           <button class="crow" onClick={() => props.onPick(null)}><b>Umum</b><span class="mut small">Tanpa pelanggan</span></button>
           <For each={list()}>
@@ -554,14 +617,19 @@ function CustomerDialog(props: { customers: Row[]; onPick: (id: string | null) =
 
 interface PayRow { method: PaymentMethod; amount: number }
 
-function PayDialog(props: { customer: Row | null; initialCredit?: boolean; onPay: (p: PaymentEntry[], allowCredit: boolean) => Promise<string | null>; onPickCustomer: () => void; onClose: () => void }) {
+function PayDialog(props: { customer: Row | null; initialCredit?: boolean; initialRows?: PayRow[]; onPay: (p: PaymentEntry[], allowCredit: boolean) => Promise<string | null>; onPickCustomer: (rows: PayRow[]) => void; onClose: () => void }) {
   const total = () => totals().grandTotal;
   const [opts] = createResource(db, (d: StoreDb) => paymentOptions(d));
-  const [rows, setRows] = createSignal<PayRow[]>([{ method: 'cash', amount: 0 }]);
+  const [rows, setRows] = createSignal<PayRow[]>(props.initialRows ?? [{ method: 'cash', amount: 0 }]);
   const [credit, setCredit] = createSignal(!!props.initialCredit);
   const [error, setError] = createSignal('');
   const [busy, setBusy] = createSignal(false);
+  // Galat lama hilang begitu isian diubah — tidak bertentangan dengan angka yang tampil.
+  createEffect(on([rows, credit], () => setError(''), { defer: true }));
   let firstInput: HTMLInputElement | undefined;
+  let creditEl: HTMLLabelElement | undefined;
+  const showCredit = () => requestAnimationFrame(() => creditEl?.scrollIntoView({ block: 'nearest' }));
+  createEffect(() => { if (credit()) showCredit(); });
   onMount(() => queueMicrotask(() => firstInput?.focus()));
 
   const entries = () => rows().filter((r) => r.amount > 0).map((r) => ({ method: r.method, amount: r.amount }));
@@ -573,8 +641,12 @@ function PayDialog(props: { customer: Row | null; initialCredit?: boolean; onPay
     e?.preventDefault();
     if (busy()) return;
     setError('');
-    if (res().status !== 'paid' && !credit()) return setError(`Pembayaran kurang ${rp(res().remaining)}. Tambah pembayaran atau aktifkan Kasbon.`);
-    if (res().status !== 'paid' && !props.customer) return setError('Kasbon wajib memilih pelanggan.');
+    if (res().status !== 'paid' && !credit()) {
+      setError(`Pembayaran kurang ${rp(res().remaining)}. Tambah pembayaran atau aktifkan Kasbon.`);
+      showCredit(); // pilihan yang disebut pesan harus terlihat utuh
+      return;
+    }
+    if (res().status !== 'paid' && !props.customer) return props.onPickCustomer(rows()); // kasbon butuh pelanggan → langsung pilih, isian bayar tetap
     setBusy(true);
     const err = await props.onPay(entries(), credit());
     setBusy(false);
@@ -583,53 +655,53 @@ function PayDialog(props: { customer: Row | null; initialCredit?: boolean; onPay
 
   const methods = () => (opts()?.methods ?? ['cash']).filter((m) => m in METHOD_LABEL);
   return (
-    <Modal title={`Bayar ${rp(total())}`} onClose={props.onClose} wide>
+    <Modal title="Pembayaran" onClose={props.onClose} wide>
       <form onSubmit={submit} class="pay">
+        <div class="pay-total"><span>Total belanja</span><b>{rp(total())}</b></div>
         <Index each={rows()}>
           {(r, i) => (
             <div class="payrow">
-              <div class="seg methods">
+              <div class="seg methods" role="group" aria-label="Cara bayar">
                 <For each={methods()}>
                   {(m) => <button type="button" class={r().method === m ? 'on' : ''} onClick={() => setRow(i, { method: m, amount: m === 'cash' ? r().amount : r().amount || remainingFor(i) })}>{METHOD_LABEL[m]}</button>}
                 </For>
               </div>
+              <span class="pay-label">{r().method === 'cash' ? 'Uang diterima' : `Dibayar lewat ${METHOD_LABEL[r().method]}`}</span>
               <div class="payamt">
                 <MoneyInput value={r().amount} onInput={(n) => setRow(i, { amount: n })} ref={(el) => i === 0 && (firstInput = el)} class="big-input" />
                 <Show when={rows().length > 1}><button type="button" class="btn sm" onClick={() => setRows(rows().filter((_, j) => j !== i))}>Hapus</button></Show>
               </div>
               <Show when={r().method === 'cash'}>
                 <div class="quick">
-                  <button type="button" class="btn sm" onClick={() => setRow(i, { amount: remainingFor(i) })}>Uang pas</button>
-                  <For each={cashSuggestions(remainingFor(i))}>{(s) => <button type="button" class="btn sm" onClick={() => setRow(i, { amount: s })}>{num(s)}</button>}</For>
+                  <button type="button" class="btn tonal" onClick={() => setRow(i, { amount: remainingFor(i) })}>Uang pas</button>
+                  <For each={cashSuggestions(remainingFor(i))}>{(s) => <button type="button" class="btn" onClick={() => setRow(i, { amount: s })}>{num(s)}</button>}</For>
                 </div>
               </Show>
             </div>
           )}
         </Index>
         <Show when={opts()?.allowSplit !== false && rows().length < 4 && res().paidTotal < total()}>
-          <button type="button" class="btn sm" onClick={() => setRows([...rows(), { method: methods().find((m) => m !== 'cash') ?? 'cash', amount: remainingFor(rows().length) }])}>+ Bayar sebagian dengan metode lain</button>
+          <button type="button" class="btn text split-add" onClick={() => setRows([...rows(), { method: methods().find((m) => m !== 'cash') ?? 'cash', amount: remainingFor(rows().length) }])}><Icon name="add" size={18} />Bayar sebagian dengan cara lain</button>
         </Show>
 
-        <label class="credit">
+        <label class="credit" ref={creditEl}>
           <input type="checkbox" checked={credit()} onChange={(e) => setCredit(e.currentTarget.checked)} />
-          <span><b>Kasbon</b> — sisa yang belum dibayar dicatat sebagai hutang pelanggan</span>
+          <span><b>Kasbon</b><br /><span class="small mut">Sisa yang belum dibayar jadi hutang pelanggan</span></span>
         </label>
-        <Show when={credit()}>
-          <div class="alert warn small">
-            Pelanggan: <b>{props.customer ? String(props.customer.name) : 'belum dipilih'}</b>{' '}
-            <button type="button" class="btn sm" onClick={props.onPickCustomer}>{props.customer ? 'Ganti' : 'Pilih pelanggan'}</button>
-          </div>
-        </Show>
-
+        <div class="pay-foot">
+        <Show when={res().paidTotal > 0 || credit()} fallback={<p class="pay-hint">{error() ? '' : rows()[0]?.method === 'cash' ? 'Ketik uang yang diterima, atau ketuk "Uang pas".' : 'Isi jumlah yang dibayar.'}</p>}>
         <div class="paysum">
-          <div class="kv"><span>Total</span><b>{rp(total())}</b></div>
-          <div class="kv"><span>Dibayar</span><span>{rp(res().paidTotal)}</span></div>
+          <Show when={credit() && res().status !== 'paid'}>
+            <div class="kv kasbon-who"><span>Kasbon <b>{props.customer ? String(props.customer.name) : 'belum pilih pelanggan'}</b></span><button type="button" class="btn sm" onClick={() => props.onPickCustomer(rows())}>{props.customer ? 'Ganti' : 'Pilih'}</button></div>
+          </Show>
           <Show when={res().status === 'paid'} fallback={<div class="kv bad-t"><span>{credit() ? 'Jadi hutang' : 'Kurang'}</span><b>{rp(res().remaining)}</b></div>}>
             <div class="kv change"><span>Kembalian</span><b>{rp(res().change)}</b></div>
           </Show>
         </div>
+        </Show>
         <Show when={error()}><div class="alert err" role="alert">{error()}</div></Show>
-        <button class="btn primary block big" type="submit" disabled={busy()}>{busy() ? 'Menyimpan…' : res().status === 'paid' ? 'Selesaikan (Enter)' : credit() ? 'Simpan kasbon' : 'Selesaikan'}</button>
+        <button class="btn primary block big pay-submit" type="submit" disabled={busy()}>{busy() ? 'Menyimpan…' : res().status === 'paid' ? isMobile() ? 'Selesaikan' : 'Selesaikan (Enter)' : credit() ? (props.customer ? 'Simpan kasbon' : 'Pilih pelanggan kasbon') : 'Selesaikan'}</button>
+        </div>
       </form>
     </Modal>
   );
@@ -668,16 +740,13 @@ function DoneDialog(props: { result: CommitResult | null; receipt: ReceiptData |
           <Show when={props.result}>
             {(r) => (
               <>
-                <div class="mut">{r().invoiceNo}</div>
-                <div class="kv big"><span>Total</span><b>{rp(r().grandTotal)}</b></div>
-                <Show when={r().change > 0}><div class="kv change big"><span>Kembalian</span><b>{rp(r().change)}</b></div></Show>
+                <div class="done-head"><Icon name="checkCircle" size={40} /><span><span class="mut">{r().invoiceNo}</span><b>{r().change > 0 ? 'Kembalian' : 'Total'} {rp(r().change > 0 ? r().change : r().grandTotal)}</b><Show when={r().change > 0}><span class="mut">Total belanja {rp(r().grandTotal)}</span></Show></span></div>
               </>
             )}
           </Show>
-          <div class="row-btns" style={{ 'margin-top': '16px' }}>
-            <Show when={props.receipt}><button class="btn" onClick={() => printReceipt(props.receipt!)}>Cetak struk</button></Show>
-            <span class="spacer" />
-            <button ref={newBtn} class="btn primary" onClick={props.onClose}>Transaksi baru (Enter)</button>
+          <div class="done-btns">
+            <Show when={props.receipt}><button class="btn tonal big" onClick={() => printReceipt(props.receipt!)}><Icon name="receiptLong" size={20} />Cetak struk</button></Show>
+            <button ref={newBtn} class="btn primary big" onClick={props.onClose}><Icon name="add" size={20} />{isMobile() ? 'Transaksi baru' : 'Transaksi baru (Enter)'}</button>
           </div>
         </div>
         <Show when={props.receipt}><div class="done-receipt"><Receipt data={props.receipt!} /></div></Show>
@@ -826,10 +895,10 @@ function PpobPanel(props: { onAdded: (msg: string) => void }) {
         else if (/tidak dikenali|tidak ditemukan/i.test(r.message ?? '')) {
           setHint({ text: r.message ?? 'Nomor meter tidak dikenali PLN.', kind: 'err' });
           return;
-        } else if (!confirm(`${r.message ?? 'Nomor meter belum bisa dicek.'}\n\nPastikan nomor ${target} benar. Tetap tambahkan ke keranjang?`)) return;
+        } else if (!(await ask({ title: 'Tetap tambahkan?', text: `${r.message ?? 'Nomor meter belum bisa dicek.'} Pastikan nomor ${target} benar.`, ok: 'Tambahkan' }))) return;
       } catch {
         if (stale()) return;
-        if (!confirm(`Nomor meter belum bisa dicek. Pastikan nomor ${target} benar. Tetap tambahkan ke keranjang?`)) return;
+        if (!(await ask({ title: 'Tetap tambahkan?', text: `Nomor meter belum bisa dicek. Pastikan nomor ${target} benar.`, ok: 'Tambahkan' }))) return;
       }
     }
     if (stale()) return;
@@ -916,19 +985,35 @@ function PpobPanel(props: { onAdded: (msg: string) => void }) {
   );
 }
 
+/** Nama antrean: pelanggan → catatan → (tidak ada). */
+const heldName = (h: HeldSale, names: Map<string, string>) => {
+  const c = h.cart as CartSnapshot;
+  return [h.name, c.customerId ? names.get(c.customerId) : '', c.note?.trim()].filter(Boolean).join(' · ') || undefined;
+};
+
+async function renameHeld(id: string) {
+  const h: HeldSale | undefined = await db()?.held_sales.get(id);
+  if (!h) return;
+  const name = await askText({ title: 'Nama antrean', text: 'Supaya mudah dicari, misalnya "Ibu baju merah".', ok: 'Simpan', input: { label: 'Nama', value: h.name ?? '' } });
+  if (name !== null) await db()?.held_sales.update(id, { name: name.trim() });
+}
+
 function HeldDialog(props: { onResume: (id: string) => void; onClose: () => void }) {
   const held = createLive(db, (d) => d.held_sales.orderBy('createdAt').reverse().toArray(), []);
+  const names = createLive(db, async (d) => new Map((await d.t('customers').toArray()).map((c) => [c.id, String(c.name)])), new Map<string, string>());
   return (
     <Modal title="Transaksi tertunda" onClose={props.onClose}>
-      <p class="small mut">Tersimpan di komputer ini saja (tidak ikut sinkron), sama seperti di HP.</p>
+      <p class="small mut">Hanya tersimpan di perangkat ini.</p>
       <div class="clist">
         <For each={held()} fallback={<p class="mut">Tidak ada transaksi tertunda.</p>}>
           {(h) => (
             <div class="crow">
-              <b>{h.label}</b>
-              <span class="mut small">{h.itemCount} item · {rp(h.total)}</span>
+              <b>{heldName(h, names()) ?? h.label}</b>
+              <span class="held-items">{(h.cart as CartSnapshot).lines.slice(0, 3).map((l) => `${l.nameSnapshot} ×${num(l.qty)}`).join(', ')}{(h.cart as CartSnapshot).lines.length > 3 ? `, +${(h.cart as CartSnapshot).lines.length - 3} lainnya` : ''}</span>
+              <span class="mut small">{heldName(h, names()) ? `${h.label} · ` : ''}{num(h.itemCount)} item · <b>{rp(h.total)}</b></span>
               <span class="row-btns">
-                <button class="btn sm bad" onClick={() => confirm('Hapus transaksi tertunda ini?') && void db()?.held_sales.delete(h.id)}>Hapus</button>
+                <button class="btn sm bad" onClick={async () => { if (await ask({ title: 'Hapus transaksi tertunda ini?', text: h.label, ok: 'Hapus', danger: true })) void db()?.held_sales.delete(h.id); }}>Hapus</button>
+                <button class="btn sm" onClick={() => void renameHeld(h.id)}>Beri nama</button>
                 <button class="btn sm primary" onClick={() => props.onResume(h.id)}>Lanjutkan</button>
               </span>
             </div>
@@ -939,8 +1024,9 @@ function HeldDialog(props: { onResume: (id: string) => void; onClose: () => void
   );
 }
 
-export function ShiftDialog(props: { bill: Row | null; onClose: () => void; say: (m: string, k?: 'ok' | 'err' | 'warn') => void }) {
+export function ShiftDialog(props: { bill: Row | null; note?: string; onClose: () => void; say: (m: string, k?: 'ok' | 'err' | 'warn') => void }) {
   const [amount, setAmount] = createSignal(0);
+  const [touched, setTouched] = createSignal(false);
   const [error, setError] = createSignal('');
   const [summary] = createResource(() => (props.bill ? [db(), props.bill.id] as const : null), ([d, id]) => (d ? billSummary(d, id) : Promise.resolve(null as BillSummary | null)));
   const act = async (e: Event) => {
@@ -950,6 +1036,9 @@ export function ShiftDialog(props: { bill: Row | null; onClose: () => void; say:
     if (!d || !u) return;
     try {
       if (props.bill) {
+        if (!touched()) return setError('Hitung uang di laci dulu, lalu isi jumlahnya. Isi 0 bila laci kosong.');
+        const diff = amount() - (summary()?.expectedCash ?? amount());
+        if (diff && !(await ask({ title: `Kas ${diff > 0 ? 'lebih' : 'kurang'} ${rp(Math.abs(diff))}`, text: 'Hitungan berbeda dari yang seharusnya. Hitung ulang dulu bila ragu.', ok: 'Tetap tutup shift', cancel: 'Hitung ulang', safe: true }))) return;
         const b = await closeBill(d, props.bill.id, amount());
         const v = Number(b.variance ?? 0);
         props.say(`Shift ditutup. ${v === 0 ? 'Kas pas.' : v > 0 ? `Kas lebih ${rp(v)}.` : `Kas kurang ${rp(-v)}.`}`, v === 0 ? 'ok' : 'warn');
@@ -966,6 +1055,7 @@ export function ShiftDialog(props: { bill: Row | null; onClose: () => void; say:
   return (
     <Modal title={props.bill ? 'Tutup shift' : 'Buka shift'} onClose={props.onClose}>
       <form onSubmit={act}>
+        <Show when={props.note}><p class="pay-hint" style={{ 'margin-bottom': '14px' }}>{props.note}</p></Show>
         <Show when={props.bill && summary()}>
           {(s) => (
             <div class="paysum" style={{ 'margin-bottom': '14px' }}>
@@ -977,12 +1067,12 @@ export function ShiftDialog(props: { bill: Row | null; onClose: () => void; say:
         </Show>
         <div class="field">
           <label for="sa">{props.bill ? 'Uang tunai di laci sekarang' : 'Kas awal (modal kembalian)'}</label>
-          <MoneyInput id="sa" value={amount()} onInput={setAmount} autofocus class="big-input" />
+          <MoneyInput id="sa" value={amount()} onInput={(n) => { setTouched(true); setAmount(n); }} autofocus class="big-input" />
         </div>
         <Show when={props.bill && summary()}>
           {(s) => {
             const v = () => amount() - s().expectedCash;
-            return <p class={`small ${v() === 0 ? '' : 'bad-t'}`}>Selisih: {v() === 0 ? 'pas' : `${v() > 0 ? 'lebih' : 'kurang'} ${rp(Math.abs(v()))}`}</p>;
+            return <Show when={touched()}><p class={`small ${v() === 0 ? '' : 'bad-t'}`}>Selisih: {v() === 0 ? 'pas' : `${v() > 0 ? 'lebih' : 'kurang'} ${rp(Math.abs(v()))}`}</p></Show>;
           }}
         </Show>
         <Show when={error()}><div class="alert err">{error()}</div></Show>
