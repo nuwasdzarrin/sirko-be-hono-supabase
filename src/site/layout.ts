@@ -251,6 +251,7 @@ const NAV = [
   { href: '/#fitur', label: 'Fitur' },
   { href: '/jualan-pulsa-token-listrik', label: 'Pulsa & Token' },
   { href: '/#harga', label: 'Harga' },
+  { href: '/tutorial-penggunaan', label: 'Tutorial' },
   { href: '/blog', label: 'Blog' },
   { href: APP_LOGIN, label: 'Masuk' },
 ];
@@ -288,6 +289,7 @@ export function footer(): string {
       <li><a href="/#harga">Harga</a></li>
     </ul></nav>
     <nav aria-label="Belajar"><h3>Belajar</h3><ul>
+      <li><a href="/tutorial-penggunaan">Tutorial penggunaan</a></li>
       <li><a href="/blog">Blog</a></li>
       <li><a href="/#faq">Tanya jawab</a></li>
       <li><a href="/feed.xml">RSS</a></li>

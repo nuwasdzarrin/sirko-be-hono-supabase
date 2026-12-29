@@ -203,6 +203,7 @@ export function DesktopSidebar(props: { onLogout: () => void }) {
           <Icon name="switchAccount" /><span>Ganti pengguna</span>
         </button>
       </Show>
+      <a class="d-nav-item" href="/tutorial-penggunaan" target="_blank" rel="noopener"><Icon name="menuBook" /><span>Tutorial</span></a>
       <a class="d-nav-item" href="/kontak" target="_blank" rel="noopener"><Icon name="supportAgent" /><span>Bantuan</span></a>
       <Show when={isOwner()}>
         <button class="d-nav-item" onClick={() => props.onLogout()}><Icon name="logout" /><span>Keluar</span></button>
