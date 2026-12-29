@@ -1,6 +1,8 @@
 import { fmtDate } from '../lib/format';
 import { createEffect, createResource, createSignal, For, Show } from 'solid-js';
-import { activeStore, can, db, sync, user } from '../state';
+import { useNavigate } from '@solidjs/router';
+import { activeStore, can, db, hasFeature, sync, user } from '../state';
+import { ask } from '../ui/ask';
 import { METHOD_LABEL, num, rp, type PaymentMethod } from '../pos/calc';
 import { buildReport, download, makeRange, toCsv, type DateRange, type Preset, type ReportBundle } from '../finance/report';
 import { fmtDateTime } from '../pos/receipt';
@@ -47,6 +49,15 @@ export function LaporanPage() {
   const [tab, setTab] = createSignal<Tab>('jual');
   const [report] = createResource(() => { const d = db(); return d ? { d, r: range(), at: sync.lastAt, dirty: sync.dirty } : null; }, ({ d, r }) => buildReport(d, r));
   const seeProfit = () => can('viewCostProfit');
+  // Unduh & cetak = Paket Juragan, sama dengan aplikasi HP (requireFeature advancedReports).
+  const nav = useNavigate();
+  const canExport = () => hasFeature('advanced_reports');
+  const exportIcon = (name: 'tableView' | 'pictureAsPdf' | 'receiptLong') => (canExport() ? name : 'workspacePremium');
+  const gated = (run: () => unknown) => async () => {
+    if (canExport()) return void run();
+    if (!user()?.isOwner) return void (await ask({ title: 'Butuh Paket Juragan', text: 'Unduh dan cetak laporan termasuk Paket Juragan. Minta pemilik toko berlangganan.', ok: 'Mengerti', cancel: 'Tutup' }));
+    if (await ask({ title: 'Butuh Paket Juragan', text: 'Unduh laporan Excel/PDF termasuk Paket Juragan. Melihat laporan di layar tetap gratis.', ok: 'Lihat Paket Juragan', cancel: 'Nanti saja' })) nav('/langganan');
+  };
   // Tab sama dengan ReportsScreen aplikasi. Ringkasan = Beranda; Karyawan/Shift = menu Lainnya.
   const tabs = (): Array<[Tab, string]> => [
     ['jual', 'Penjualan'], ...(seeProfit() ? [['laba', 'Laba'] as [Tab, string]] : []), ['kas', 'Arus Kas'], ['stok', 'Arus Stok'], ['produk', 'Produk'],
@@ -82,17 +93,17 @@ export function LaporanPage() {
       <div class="row-btns">
         <h1 style={{ margin: 0 }}>Laporan</h1>
         <span class="spacer" />
-        <button class="btn sm no-print" onClick={exportCsv} disabled={!report()}>Ekspor laporan (Excel/CSV)</button>
-        <button class="btn sm no-print" onClick={() => void exportTx()}>Ekspor daftar transaksi</button>
-        <button class="btn sm no-print" onClick={() => window.print()}>Cetak / PDF</button>
+        <button class="btn sm no-print" onClick={gated(exportCsv)} disabled={!report()}><Show when={!canExport()}><Icon name="workspacePremium" size={16} /></Show>Ekspor laporan (Excel/CSV)</button>
+        <button class="btn sm no-print" onClick={gated(exportTx)}><Show when={!canExport()}><Icon name="workspacePremium" size={16} /></Show>Ekspor daftar transaksi</button>
+        <button class="btn sm no-print" onClick={gated(() => window.print())}><Show when={!canExport()}><Icon name="workspacePremium" size={16} /></Show>Cetak / PDF</button>
       </div>
       <p class="mut small print-only">{activeStore()?.name} · Periode {period()} · dicetak {fmtDateTime(Date.now())} oleh {user()?.name}</p>
       <RangeBar range={range()} onChange={setRange} />
       <p class="m-period no-print">Periode: {period()}</p>
         <div class="m-export no-print">
-          <button class="btn" onClick={exportCsv} disabled={!report()}><Icon name="tableView" size={18} />Unduh laporan (Excel)</button>
-          <button class="btn" onClick={() => window.print()}><Icon name="pictureAsPdf" size={18} />Cetak / simpan PDF</button>
-          <button class="btn" onClick={() => void exportTx()}><Icon name="receiptLong" size={18} />Unduh daftar transaksi</button>
+          <button class="btn" onClick={gated(exportCsv)} disabled={!report()}><Icon name={exportIcon('tableView')} size={18} />Unduh laporan (Excel)</button>
+          <button class="btn" onClick={gated(() => window.print())}><Icon name={exportIcon('pictureAsPdf')} size={18} />Cetak / simpan PDF</button>
+          <button class="btn" onClick={gated(exportTx)}><Icon name={exportIcon('receiptLong')} size={18} />Unduh daftar transaksi</button>
         </div>
       <div class="seg tabs no-print">
         <For each={tabs()}>{([k, l]) => <button class={tab() === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>}</For>

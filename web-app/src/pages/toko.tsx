@@ -297,7 +297,7 @@ export function LanggananPage() {
         <ul class="plan-list">
           <li>Sampai 3 toko/cabang dalam satu akun, laporan gabungan & transfer stok antar-toko</li>
           <li>Akun karyawan dengan PIN & hak akses per peran</li>
-          <li>Laporan lengkap & logo toko di struk</li>
+          <li>Unduh laporan Excel/PDF & logo toko di struk</li>
         </ul>
       </div>
       <Show when={!online()}><div class="alert warn">Berlangganan butuh internet.</div></Show>

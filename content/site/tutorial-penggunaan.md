@@ -179,7 +179,7 @@ Buka **Laporan**, lalu pilih periodenya, misalnya Hari ini, 7 hari, atau Bulan i
 
 Laba hanya benar bila harga modal setiap barang sudah diisi. Laba kotor juga belum dikurangi biaya seperti listrik, sewa, dan gaji.
 
-Untuk menyimpan laporan, pakai **Unduh laporan (Excel)**, **Cetak / simpan PDF**, atau **Unduh daftar transaksi**.
+Melihat laporan di layar gratis. Untuk menyimpannya, Anda butuh [Paket Juragan](#upgrade-ke-paket-juragan), lalu pakai **Unduh laporan (Excel)**, **Cetak / simpan PDF**, atau **Unduh daftar transaksi**.
 
 Ringkasan harian, grafik omzet, dan produk terlaris ada di **Beranda**.
 
@@ -212,7 +212,8 @@ Status dan nomor token ada di **Riwayat PPOB**. Penjualan ini selalu butuh inter
 |---|---|---|
 | Harga | Rp0 selamanya | Rp49.000/bulan atau Rp499.000/tahun |
 | Jumlah toko | 1 | Sampai 3 |
-| Kasir, stok, kasbon, laporan | Ya | Ya |
+| Kasir, stok, kasbon, laporan di layar | Ya | Ya |
+| Unduh laporan Excel dan PDF | Tidak | Ya |
 | Logo di struk | Tidak | Ya |
 | Akun karyawan dengan PIN | Tidak | Ya |
 | Laporan gabungan dan transfer stok antar toko | Tidak | Ya |

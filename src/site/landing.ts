@@ -141,7 +141,7 @@ details p{margin:12px 0 0;color:var(--mut)}
 .final-box details{background:rgba(255,255,255,.55);border:0;max-width:520px;margin:28px auto 0;text-align:left}
 .final-box details summary{font-size:16px}
 .final-box details summary::after{color:#14213D}
-.start .cta{margin-top:28px}
+.start .cta{margin-top:28px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 .where{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;margin-top:18px;padding:0;list-style:none}
 .where li{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-weight:600;font-size:15px}
 ${FORM_CSS}
@@ -228,7 +228,7 @@ export function renderLanding(latestPosts: SitePost[], waitlist: FormState = {})
       <div><b>3. Masukkan barang &amp; jualan</b><p>Scan barcode pakai kamera HP atau webcam: 2.000+ produk umum langsung terisi dari Katalog Umum, tinggal isi harga. Simpan Sirko ke layar utama agar terbuka seperti aplikasi.</p></div>
     </div>
     <ul class="where"><li>HP Android</li><li>iPhone</li><li>Laptop &amp; komputer</li><li>Tablet</li></ul>
-    <div class="cta"><a class="btn btn-primary" href="${signupUrl('beranda-mulai')}">Mulai Gratis Sekarang</a></div>
+    <div class="cta"><a class="btn btn-primary" href="${signupUrl('beranda-mulai')}">Mulai Gratis Sekarang</a><a class="btn btn-ghost" href="/tutorial-penggunaan">Lihat Tutorial Penggunaan</a></div>
   </div>
 </section>
 
