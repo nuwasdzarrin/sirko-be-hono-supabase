@@ -21,6 +21,8 @@ export interface Col {
   db: string; // snake_case (kolom Postgres)
   type: ColType;
   enum?: readonly string[];
+  /** Kolom Postgres `integer` (32-bit): nilai di luar rentang ditolak per baris, bukan menggagalkan push. */
+  int32?: boolean;
 }
 
 export interface BackupTable {
@@ -33,6 +35,7 @@ export interface BackupTable {
 // Pabrik kolom ringkas.
 const T = (wire: string, db: string): Col => ({ wire, db, type: 'text' });
 const I = (wire: string, db: string): Col => ({ wire, db, type: 'int' });
+const Q = (wire: string, db: string): Col => ({ wire, db, type: 'int', int32: true });
 const M = (wire: string, db: string): Col => ({ wire, db, type: 'money' });
 const B = (wire: string, db: string): Col => ({ wire, db, type: 'bool' });
 const U = (wire: string, db: string): Col => ({ wire, db, type: 'uuid' });
@@ -62,7 +65,7 @@ export const BACKUP_TABLES: BackupTable[] = [
       T('phone', 'phone'),
       T('logoPath', 'logo_path'),
       B('taxEnabled', 'tax_enabled'),
-      I('taxPercent', 'tax_percent'),
+      Q('taxPercent', 'tax_percent'),
       B('taxInclusive', 'tax_inclusive'),
       E('roundingMode', 'rounding_mode', ['none', 'nearest100', 'nearest500']),
       T('currencySymbol', 'currency_symbol'),
@@ -85,7 +88,7 @@ export const BACKUP_TABLES: BackupTable[] = [
     wire: 'categories',
     db: 'categories',
     kind: 'lww',
-    cols: [T('name', 'name'), T('color', 'color'), I('sortOrder', 'sort_order')],
+    cols: [T('name', 'name'), T('color', 'color'), Q('sortOrder', 'sort_order')],
   },
   {
     wire: 'units',
@@ -117,8 +120,8 @@ export const BACKUP_TABLES: BackupTable[] = [
       U('unitId', 'unit_id'),
       M('costPrice', 'cost_price'),
       M('sellingPrice', 'selling_price'),
-      I('stock', 'stock'),
-      I('minStock', 'min_stock'),
+      Q('stock', 'stock'),
+      Q('minStock', 'min_stock'),
       I('expiryDate', 'expiry_date'),
       T('imagePath', 'image_path'),
       B('hasVariants', 'has_variants'),
@@ -136,14 +139,14 @@ export const BACKUP_TABLES: BackupTable[] = [
       T('barcode', 'barcode'),
       M('sellingPrice', 'selling_price'),
       M('costPrice', 'cost_price'),
-      I('stock', 'stock'),
+      Q('stock', 'stock'),
     ],
   },
   {
     wire: 'wholesale_prices',
     db: 'wholesale_prices',
     kind: 'lww',
-    cols: [U('productId', 'product_id'), I('minQty', 'min_qty'), M('price', 'price')],
+    cols: [U('productId', 'product_id'), Q('minQty', 'min_qty'), M('price', 'price')],
   },
   {
     wire: 'suppliers',
@@ -285,7 +288,7 @@ export const BACKUP_TABLES: BackupTable[] = [
       U('productId', 'product_id'),
       U('variantId', 'variant_id'),
       T('nameSnapshot', 'name_snapshot'),
-      I('qty', 'qty'),
+      Q('qty', 'qty'),
       M('unitPrice', 'unit_price'),
       M('costPriceSnapshot', 'cost_price_snapshot'),
       M('discount', 'discount'),
@@ -311,8 +314,8 @@ export const BACKUP_TABLES: BackupTable[] = [
       U('productId', 'product_id'),
       U('variantId', 'variant_id'),
       E('type', 'type', ['in', 'out', 'adjustment', 'sale', 'void', 'initial']),
-      I('qtyChange', 'qty_change'),
-      I('stockAfter', 'stock_after'),
+      Q('qtyChange', 'qty_change'),
+      Q('stockAfter', 'stock_after'),
       T('refType', 'ref_type'),
       U('refId', 'ref_id'),
       T('note', 'note'),
@@ -357,7 +360,7 @@ export const BACKUP_TABLES: BackupTable[] = [
       U('productId', 'product_id'),
       U('variantId', 'variant_id'),
       T('nameSnapshot', 'name_snapshot'),
-      I('qty', 'qty'),
+      Q('qty', 'qty'),
       M('costPrice', 'cost_price'),
       M('lineTotal', 'line_total'),
     ],
@@ -371,9 +374,9 @@ export const BACKUP_TABLES: BackupTable[] = [
       U('productId', 'product_id'),
       U('variantId', 'variant_id'),
       T('nameSnapshot', 'name_snapshot'),
-      I('systemQty', 'system_qty'),
-      I('physicalQty', 'physical_qty'),
-      I('diff', 'diff'),
+      Q('systemQty', 'system_qty'),
+      Q('physicalQty', 'physical_qty'),
+      Q('diff', 'diff'),
     ],
   },
 ];

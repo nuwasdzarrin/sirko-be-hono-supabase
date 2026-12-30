@@ -3,10 +3,10 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { storeDb, deleteStoreDb, type Row } from '../src/db/db';
 import { recomputeProducts, recomputeVariants, recomputeWallets } from '../src/db/ledger';
 import { verifyPin } from '../src/lib/crypto';
-import { setSetting } from '../src/pos/repo';
+import { MAX_STOCK, setSetting } from '../src/pos/repo';
 import {
   adjustStock, barcodeOwner, createInstallmentPlan, createProduct, createVariant, deleteProduct, deleteUser, expiryStatus,
-  installmentStatus, payDebt, restoreProduct, saveCustomer, saveUser, saveWholesale, splitInstallments, stockIn, updateProduct,
+  installmentStatus, payDebt, restoreProduct, saveCustomer, saveUser, saveWholesale, splitInstallments, stockIn, stockInSession, updateProduct,
   updateVariant,
 } from '../src/manage/repo';
 
@@ -145,5 +145,33 @@ describe('karyawan', () => {
     await expect(deleteUser(db, owner)).rejects.toThrow(/pemilik/);
     await deleteUser(db, custom); // pemilik masih administrator → boleh
     expect((await db.t('users').get(custom))!.deletedAt).toBeTypeOf('number');
+  });
+});
+
+describe('batas stok (999.999 per barang)', () => {
+  const base = { name: 'Paku', costPrice: 100, sellingPrice: 200, hasVariants: false };
+  it('pas di batas boleh, lebih ditolak di semua jalur & tidak ada yang tersimpan', async () => {
+    const id = await createProduct(db, { ...base, stock: MAX_STOCK });
+    const over = 'maksimal 999.999';
+    await expect(createProduct(db, { ...base, stock: 9_999_999_999 })).rejects.toThrow(over);
+    await expect(createProduct(db, { ...base, stock: 1, minStock: MAX_STOCK + 1 })).rejects.toThrow('Stok minimum maksimal');
+    await expect(updateProduct(db, id, { ...base, stock: MAX_STOCK + 1 })).rejects.toThrow(over);
+    await expect(adjustStock(db, id, null, MAX_STOCK + 1)).rejects.toThrow(over);
+    await expect(createVariant(db, id, { name: 'Besar', costPrice: 1, sellingPrice: 2, stock: MAX_STOCK + 1 })).rejects.toThrow(over);
+    await expect(saveWholesale(db, id, { minQty: MAX_STOCK + 1, price: 5 })).rejects.toThrow(over);
+    await expect(stockIn(db, [{ productId: id, qty: 1 }])).rejects.toThrow('Stok "Paku" maksimal');
+    await expect(stockInSession(db, [
+      { kind: 'new', name: 'Baut', barcode: null, categoryName: null, unitName: null, costPrice: 1, sellingPrice: 2, qty: 5 },
+      { kind: 'existing', productId: id, qty: 1 },
+    ])).rejects.toThrow('Stok "Paku" maksimal');
+    expect(await db.t('products').count()).toBe(1);
+    expect(await db.t('product_variants').count()).toBe(0);
+    expect(await sumLogs(id)).toBe(MAX_STOCK);
+  });
+  it('stok terlanjur kebesaran tetap bisa dikoreksi turun', async () => {
+    const id = await createProduct(db, { ...base, stock: 10 });
+    await db.t('products').update(id, { stock: 9_999_999_999 });
+    await adjustStock(db, id, null, 25);
+    expect((await db.t('products').get(id))!.stock).toBe(25);
   });
 });

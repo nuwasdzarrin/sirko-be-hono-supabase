@@ -13,6 +13,12 @@ import { NO_CONFIG, resolvePayment, type CartLine, type PaymentEntry, type Payme
 
 export class PosError extends Error {}
 
+/** Batas stok & jumlah per barang. Jauh di atas stok toko/grosir besar; mencegah angka asal ketik. */
+export const MAX_STOCK = 999_999;
+export function assertStock(n: number | null | undefined, label = 'Stok'): void {
+  if (n != null && Math.abs(n) > MAX_STOCK) throw new PosError(`${label} maksimal ${MAX_STOCK.toLocaleString('id-ID')}.`);
+}
+
 const COMMIT_TABLES = [
   'products', 'product_variants', 'transactions', 'transaction_items', 'payments', 'stock_logs',
   'wallets', 'wallet_transactions', 'customers', 'app_settings', 'bills', 'credit_payments', '_meta',

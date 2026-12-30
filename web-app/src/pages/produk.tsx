@@ -474,15 +474,20 @@ function WholesaleSection(props: { productId: string; tiers: Row[] }) {
 function AdjustDialog(props: { product: Row; variant?: Row; onClose: () => void; say: (m: string) => void }) {
   const cur = () => Number((props.variant ?? props.product).stock ?? 0);
   const [qty, setQty] = createSignal(String(cur()));
+  const [error, setError] = createSignal('');
   const save = async (e: SubmitEvent) => {
     e.preventDefault();
     const n = parseInt(qty(), 10);
     if (!Number.isFinite(n)) return;
     const note = String(new FormData(e.currentTarget as HTMLFormElement).get('note') ?? '');
-    const ch = await adjustStock(db()!, props.product.id, props.variant?.id ?? null, n, note);
-    props.say(`Stok disesuaikan (${ch > 0 ? '+' : ''}${ch}).`);
-    void syncNow();
-    props.onClose();
+    try {
+      const ch = await adjustStock(db()!, props.product.id, props.variant?.id ?? null, n, note);
+      props.say(`Stok disesuaikan (${ch > 0 ? '+' : ''}${ch}).`);
+      void syncNow();
+      props.onClose();
+    } catch (err) {
+      setError(msg(err));
+    }
   };
   return (
     <Modal title={`Sesuaikan stok — ${props.product.name}${props.variant ? ` (${props.variant.name})` : ''}`} onClose={props.onClose}>
@@ -490,6 +495,7 @@ function AdjustDialog(props: { product: Row; variant?: Row; onClose: () => void;
         <p class="small mut">Isi jumlah fisik sebenarnya. Selisihnya dicatat sebagai penyesuaian. Stok sekarang: <b>{num(cur())}</b></p>
         <div class="field"><label for="aq">Stok fisik</label><input id="aq" class="big-input" inputmode="numeric" value={qty()} onInput={(e) => setQty(e.currentTarget.value)} autofocus onFocus={(e) => e.currentTarget.select()} /></div>
         <div class="field"><label for="an">Catatan (opsional)</label><input id="an" name="note" maxlength="120" placeholder="mis. rusak, hilang, hitung ulang" /></div>
+        <Show when={error()}><div class="alert err" role="alert">{error()}</div></Show>
         <button class="btn primary block">Simpan</button>
       </form>
     </Modal>

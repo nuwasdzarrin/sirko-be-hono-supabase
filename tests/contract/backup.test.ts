@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { app } from '../../src/app.js';
 import { sql } from '../../src/db/client.js';
+import { BACKUP_TABLES } from '../../src/db/backup-tables.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { uuid } from '../../src/lib/uuid.js';
 import { registerOwnerStore } from '../helpers/owner-store.js';
@@ -286,6 +287,30 @@ suite('Backup contract', () => {
 
     const status = await req('GET', '/v1/backup/status', token);
     expect(status.json.data.counts.bills).toBe(1);
+  });
+
+  it('stok di luar rentang kolom → hanya baris itu ditolak, baris lain & penjualan tetap masuk', async () => {
+    const { token } = await newStore();
+    const good = product();
+    const bad = product({ stock: 9_999_999_999 });
+    const trx = { id: uuid(), invoiceNo: 'INV-1', datetime: now(), subtotal: 3000, grandTotal: 3000, paidTotal: 3000, updatedAt: now(), deletedAt: null };
+    const r = await req('POST', '/v1/backup/push', token, pushBody({ products: [good, bad], transactions: [trx] }));
+    expect(r.status).toBe(200);
+    expect(r.json.data.applied).toMatchObject({ products: 1, transactions: 1 });
+    expect(r.json.data.rejected).toEqual([{ table: 'products', id: bad.id, code: 'VALIDATION', message: 'stock: Angka terlalu besar' }]);
+  });
+
+  it('setiap kolom angka yang di Postgres `integer` ditandai int32 (dan sebaliknya)', async () => {
+    const rows = await sql<{ k: string }[]>`
+      SELECT table_name || '.' || column_name AS k FROM information_schema.columns
+      WHERE table_schema = 'public' AND data_type = 'integer'`;
+    const integer = new Set(rows.map((r) => r.k));
+    for (const t of BACKUP_TABLES) {
+      for (const c of t.cols) {
+        if (c.type !== 'int' && c.type !== 'money') continue;
+        expect(`${t.db}.${c.db}:${!!c.int32}`).toBe(`${t.db}.${c.db}:${integer.has(`${t.db}.${c.db}`)}`);
+      }
+    }
   });
 });
 

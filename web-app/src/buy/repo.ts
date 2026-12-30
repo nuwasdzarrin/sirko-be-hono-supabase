@@ -1,6 +1,6 @@
 import type { Row, StoreDb } from '../db/db';
 import { uuid } from '../lib/crypto';
-import { getSetting, PosError } from '../pos/repo';
+import { assertStock, getSetting, PosError } from '../pos/repo';
 
 /**
  * Pembelian (kulakan), supplier & stok opname — salinan aplikasi Flutter:
@@ -116,6 +116,7 @@ export async function receivePurchase(db: StoreDb, req: ReceiveRequest): Promise
       const row = await db.t(table).get(l.variantId ?? l.productId);
       if (!row) throw new PosError(`${l.variantId ? 'Varian' : 'Produk'} "${l.nameSnapshot}" tak ditemukan.`);
       const stockAfter = Number(row.stock ?? 0) + l.qty;
+      assertStock(stockAfter, `Stok "${l.nameSnapshot}"`);
       const cost = nextCost(method, Number(row.stock ?? 0), Number(row.costPrice ?? 0), l.qty, l.costPrice);
       await db.t(table).update(row.id, touch(now, { stock: stockAfter, costPrice: cost }));
       await db.t('stock_logs').put(fresh(now, { productId: l.productId, variantId: l.variantId ?? null, type: 'in', qtyChange: l.qty, stockAfter, refType: 'purchase', refId: p.id, note: blank(`Pembelian ${refNo ?? ''}`) }));
@@ -178,6 +179,7 @@ export async function createOpname(db: StoreDb, userId: string | null, refNo?: s
 }
 
 export async function setPhysical(db: StoreDb, itemId: string, physicalQty: number): Promise<void> {
+  assertStock(physicalQty, 'Hasil hitung');
   await db.transaction('rw', ['stock_opnames', 'stock_opname_items'].map((n) => db.table(n)), async () => {
     const it = await db.t('stock_opname_items').get(itemId);
     if (!it) throw new PosError('Baris opname tak ditemukan.');
