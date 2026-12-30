@@ -22,6 +22,8 @@ export interface StoreSummary {
   id: string;
   name: string;
   role?: string;
+  /** Kode toko per akun (A, B, …) — bagian nomor nota (J12). */
+  storeCode?: string;
 }
 export interface AccountInfo {
   id: string;
@@ -52,7 +54,7 @@ export interface ServerSession {
   accessToken: string;
   refreshToken: string;
   user: SessionUser;
-  business: { id: string; name: string; businessType: string | null } | null;
+  business: { id: string; name: string; businessType: string | null; storeCode?: string } | null;
   businesses?: StoreSummary[];
   plan?: unknown;
   account?: AccountInfo | null;
@@ -88,7 +90,7 @@ export function mergeServerSession(prev: Session | null, r: ServerSession): Sess
     };
     s.activeBusinessId = r.business.id;
     s.accountToken = null;
-    if (!s.businesses.some((b) => b.id === r.business!.id)) s.businesses = [...s.businesses, { id: r.business.id, name: r.business.name, role: r.user.role }];
+    if (!s.businesses.some((b) => b.id === r.business!.id)) s.businesses = [...s.businesses, { id: r.business.id, name: r.business.name, role: r.user.role, storeCode: r.business.storeCode }];
   } else {
     s.accountToken = { access: r.accessToken, refresh: r.refreshToken };
   }

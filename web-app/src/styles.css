@@ -71,7 +71,7 @@ h2 { font-size: 16px; margin: 0 0 10px; }
 .dot.off { background: var(--mut); }
 .dot.warn { background: var(--mango); }
 .dot.bad { background: var(--bad); }
-.content { padding: 24px; max-width: 1200px; }
+.content { padding: 24px; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
@@ -180,7 +180,6 @@ table.list td.num, table.list th.num { text-align: right; font-variant-numeric: 
 
 /* Riwayat */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; align-items: start; }
-.content:has(> .split) { max-width: 1400px; }
 .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
 .filters .pos-search { flex: 1; min-width: 180px; }
 .card.flush { padding: 0; overflow: auto; }
@@ -254,7 +253,7 @@ table.list.small td { padding: 6px 8px; }
   .split-detail { position: static; max-height: none; }
 }
 
-@media (max-width: 700px) {
+@media (--hp) {
   .pos { grid-template-columns: 1fr; height: auto; }
   .pos-cart { border-left: 0; border-top: 1px solid var(--line); }
   .done { grid-template-columns: 1fr; }

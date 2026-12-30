@@ -246,6 +246,7 @@ export function KasirPage() {
         customerId: cart.customerId,
         cashierId: u.id,
         billId: bill()?.id ?? null,
+        storeCode: activeStore()?.code,
         note,
       });
       clearCart();

@@ -133,13 +133,16 @@ async function deviceCode(db: StoreDb): Promise<string> {
 }
 
 /**
- * `INV-<kode perangkat>-YYYYMMDD-NNNN` — bentuk sama dengan aplikasi HP (`INV-<kode toko>-…`). Urutan
- * harian per perangkat; nota lama `INV-YYYYMMDD-NNNN` tetap apa adanya.
+ * `INV-<kode toko>-<kode perangkat>-YYYYMMDD-NNNN`. Kode toko (A, B, …) dari server, sama dengan aplikasi
+ * HP (`INV-A-YYYYMMDD-NNNN`), jadi cabang terlihat dari nomornya; kode perangkat menjaga nomor web tidak
+ * kembar dengan HP / browser lain. Kode toko belum diketahui (sesi lama, offline) → bagian itu dilewati,
+ * bukan ditebak. Urutan harian per perangkat; nota lama tetap apa adanya.
  */
-async function nextInvoiceNo(db: StoreDb, nowDate: Date): Promise<string> {
+async function nextInvoiceNo(db: StoreDb, nowDate: Date, storeCode?: string | null): Promise<string> {
   const ymd = localYmd(nowDate);
   const key = `invoice_seq_${ymd}`;
-  const prefix = `INV-${await deviceCode(db)}-${ymd}-`;
+  const store = /^[A-Z]{1,2}$/.test(storeCode ?? '') ? `${storeCode}-` : '';
+  const prefix = `INV-${store}${await deviceCode(db)}-${ymd}-`;
   const counter = Number((await db.meta<number>(key)) ?? 0);
   let existing = 0;
   await db.t('transactions').where('invoiceNo').startsWith(prefix).each((r) => {
@@ -160,6 +163,8 @@ export interface CommitRequest {
   cashierId?: string | null;
   billId?: string | null;
   note?: string | null;
+  /** Kode toko dari server (`storeCode`) untuk nomor nota. */
+  storeCode?: string | null;
   /** Izinkan kurang bayar (kasbon/partial) — sisa jadi hutang pelanggan. */
   allowCredit?: boolean;
   now?: number;
@@ -214,7 +219,7 @@ export async function commitSale(db: StoreDb, req: CommitRequest): Promise<Commi
     }
 
     // 2. Nomor invoice.
-    const invoiceNo = await nextInvoiceNo(db, new Date(now));
+    const invoiceNo = await nextInvoiceNo(db, new Date(now), req.storeCode);
 
     // 3. Nota.
     const tx = fresh(now, {

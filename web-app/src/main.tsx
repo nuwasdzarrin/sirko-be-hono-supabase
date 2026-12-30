@@ -9,6 +9,8 @@ import { captureSignupSource } from './session/auth';
 import { CreateStorePage, LoginPage, UserPickerPage } from './pages/auth';
 import { DataPage, HomePage, Shell } from './pages/shell';
 import { AskHost } from './ui/ask';
+import { InstallHost } from './ui/install';
+import { watchInstall } from './lib/install';
 import { installValidation } from './lib/validate';
 import { LainnyaPage } from './pages/lainnya';
 import { can } from './state';
@@ -96,7 +98,7 @@ function Gate(props: ParentProps) {
 function App() {
   return (
     <>
-    <Router base="/app">
+    <Router base="/app" root={(p) => <>{p.children}<InstallHost /></>}>
       <Route path="/masuk" component={LoginPage} />
       <Route path="/buat-toko" component={CreateStorePage} />
       <Route path="/pengguna" component={UserPickerPage} />
@@ -131,6 +133,7 @@ function App() {
   );
 }
 
+watchInstall();
 captureSignupSource();
 installValidation();
 void boot();

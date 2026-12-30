@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import solid from 'vite-plugin-solid';
 import { fileURLToPath } from 'node:url';
+import { expandMedia } from './src/lib/breakpoints';
 
 /**
  * Sirko web app disajikan backend di https://sirkopos.com/app (lihat src/routes/web-app.ts).
@@ -16,9 +17,16 @@ const assetManifest = {
   },
 };
 
+/** `@media (--hp)` / `(--desktop)` di .css → batas dari src/lib/breakpoints.ts. */
+const breakpoints = {
+  name: 'sirko-breakpoints',
+  enforce: 'pre' as const,
+  transform: (code: string, id: string) => (/\.css($|\?)/.test(id) ? expandMedia(code) : undefined),
+};
+
 export default defineConfig({
   base: '/app/',
-  plugins: [solid(), assetManifest],
+  plugins: [breakpoints, solid(), assetManifest],
   // Id build → URL service worker berubah tiap rilis → browser memasang SW baru & menyimpan aset baru.
   define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
   resolve: {

@@ -3,6 +3,8 @@ import { A, useNavigate } from '@solidjs/router';
 import { Icon, type IconName } from '../ui/icon';
 import { allowed, MORE, OWNER } from '../ui/nav';
 import { activeStore, can, hasFeature, lockToUserPicker, session, user } from '../state';
+import { installWay } from '../lib/install';
+import { startInstall } from '../ui/install';
 import { PlanBadge } from '../ui/plan-badge';
 import { confirmLogout } from './shell';
 
@@ -68,6 +70,13 @@ export function LainnyaPage() {
         )}
       </For>
 
+      <Show when={installWay()}>
+        <button class="m-card m-tile" onClick={startInstall}>
+          <Icon name="installMobile" class="lead" />
+          <span class="m-tile-text"><b>Pasang Aplikasi</b><span>Buka Sirko langsung dari ikon di layar utama</span></span>
+          <Icon name="chevronRight" class="trail" />
+        </button>
+      </Show>
       <CardTile href="/tutorial-penggunaan" icon="menuBook" title="Tutorial Penggunaan" sub="Cara pakai Sirko dari awal sampai ganti logo struk" external />
       <CardTile href="/kontak" icon="supportAgent" title="Hubungi Bantuan" sub="Chat WhatsApp Layanan Admin Sirko" external />
 

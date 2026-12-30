@@ -1,9 +1,9 @@
 /*
- * Tata letak HP (≤ 700px) — sama dengan aplikasi Flutter: app bar, NavigationBar bawah, dialog =
+ * Tata letak HP & tablet (batas: src/lib/breakpoints.ts) — sama dengan aplikasi Flutter: app bar, NavigationBar bawah, dialog =
  * bottom sheet, daftar ↔ detail dua layar, Kasir mode fokus (keranjang = bottom sheet). Tema & komponen
  * (warna, tombol, chip, daftar, grafik) ada di theme.css dan berlaku untuk semua layar.
  */
-@media (max-width: 700px) {
+@media (--hp) {
   .shell { display: block; min-height: 100%; }
   .side, .top { display: none !important; }
   .main { min-height: 100vh; padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
@@ -122,13 +122,13 @@
   .seg:has(> button:nth-child(2)):not(.tabs):not(.ptabs):not(.methods) button { padding: 0 12px; }
 }
 
-@media (max-width: 700px) {
+@media (--hp) {
   /* HP: tombol utama selebar layar, tidak menggantung di kiri/kanan. */
   .head-row > .spacer { display: none; }
   .head-row > .btn.primary { flex: 1 1 100%; min-height: 48px; }
   .head-row > .sel { flex: 1 1 auto; }
 }
-@media (max-width: 700px) {
+@media (--hp) {
   .pay-foot { bottom: 0; margin: 0 -18px -16px; padding: 12px 18px; background: var(--m-container-low); }
   .ask-btns .btn { flex: 1; }
   .report .m-daterow { padding: 4px 12px; }
@@ -149,23 +149,23 @@
   .m-appbar .m-title { font-size: 20px; }
   .m-appbar .m-chip { padding: 0 8px; font-size: 13px; }
 }
-@media (max-width: 700px) {
+@media (--hp) {
   .opn.buy tr { grid-template-columns: 0.8fr 1.2fr 1fr auto; }
   .opn.buy td:last-child { grid-column: 4; }
   .opn.buy tr:has(> td[colspan]) { display: block; }
 }
-@media (max-width: 700px) {
+@media (--hp) {
   .pos-left > .chip-scroller { padding: 0 12px 8px; }
   .payrow .methods { display: grid; grid-template-columns: repeat(3, 1fr); }
   .content:has(> .split) .split-list > .filters { padding: 0; }
 }
-@media (max-width: 700px) {
+@media (--hp) {
   .opn.buy tr { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 1fr); }
   .opn.buy td:first-child { grid-column: 1 / 3; }
   .opn.buy td:last-child { grid-column: 3; grid-row: 1; justify-self: end; }
   .opn .mini { width: 100% !important; min-width: 0; box-sizing: border-box; }
 }
-@media (max-width: 700px) {
+@media (--hp) {
   .split-list { background: transparent !important; box-shadow: none; }
   .main:has(.cat-fab) .toast { bottom: calc(164px + env(safe-area-inset-bottom)); }
   .card > table.list td, .card > table.list th { padding-left: 4px; padding-right: 4px; }
@@ -173,7 +173,7 @@
 }
 
 /* Putaran juri 3 */
-@media (max-width: 700px) {
+@media (--hp) {
   .scrolled .m-fab:not(.round) { width: 56px; padding: 0; gap: 0; justify-content: center; font-size: 0; }
   .report .seg.tabs button { padding: 0 6px; }
   .report .seg.tabs button.on::after { left: 6px; right: 6px; }
@@ -190,22 +190,38 @@
   .per-store td[data-l]::before { content: attr(data-l); font-weight: 400; color: var(--m-on-surface-variant); }
 }
 @media (max-width: 400px) { .m-appbar .m-title { font-size: 18px; } }
-@media (max-width: 700px) {
+@media (--hp) {
   .seg.ptabs { max-width: none; }
   .row-btns:has(> .ptabs) { margin: 0; }
   .row-btns:has(> .ptabs) > .spacer { display: none; }
 }
 
 /* Putaran juri 4 */
-@media (max-width: 700px) {
+@media (--hp) {
   .form-foot { bottom: calc(80px + env(safe-area-inset-bottom)); background: var(--m-surface); }
   .form-foot .btn.primary { flex: 1; }
   .form-foot > .spacer { display: none; }
   .m-chiprow.m-range { flex-wrap: wrap; overflow: visible; }
   .content > .cards { padding: 0; }
 }
-@media (max-width: 700px) {
+@media (--hp) {
   .opn-sum { grid-template-columns: repeat(4, auto); gap: 2px 8px; font-size: 12px; line-height: 16px; padding: 8px 12px; }
   .opn-sum b { font-size: 14px; }
 }
-@media (max-width: 700px) { .split-detail { overflow: visible; } .opn.buy td { border: 0 !important; } .opn.buy td:last-child { padding: 0 !important; } }
+@media (--hp) { .split-detail { overflow: visible; } .opn.buy td { border: 0 !important; } .opn.buy td:last-child { padding: 0 !important; } }
+@media (--hp) { .install-card { left: 12px; right: 12px; margin: 0 auto; bottom: calc(92px + env(safe-area-inset-bottom)); } }
+
+/* Tablet: susunan HP, tetapi kartu tidak ikut membesar & lembar bawah tidak selebar layar. */
+@media (--tablet) {
+  .grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .m-metrics { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .m-metric { aspect-ratio: auto; min-height: 112px; }
+  .m-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-top: 12px; padding: 0 12px; }
+  .m-panel { border-radius: 12px; box-shadow: var(--m-elev1); padding: 8px 0 12px; }
+  .m-more .m-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .m-grid-tile { aspect-ratio: auto; min-height: 112px; }
+  .report .seg.tabs button { flex: 1; }
+  .report > .m-export { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .modal, .modal.wide { max-width: 720px; margin: 0 auto; }
+  .pos-cart.open { width: min(720px, 100%); margin: 0 auto; }
+}
