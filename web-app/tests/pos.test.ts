@@ -131,6 +131,16 @@ describe('commitSale', () => {
     expect(await recomputeWallets(db, [W1])).toBe(0);
   });
 
+  it('kode toko dari server ada di nomor nota, berbeda per cabang; tak sah → dilewati', async () => {
+    const sell = (storeCode?: string | null) => commitSale(db, { totals: cartOf([indomie(1)]), payments: [{ method: 'qris', amount: 3500 }], storeCode });
+    const dev = async () => db.meta<string>('invoice_device');
+    const b = (await sell('B')).invoiceNo;
+    expect(b).toMatch(/^INV-B-[2-9A-Z]{3}-\d{8}-0001$/);
+    expect(b).toContain(`INV-B-${await dev()}-`);
+    expect((await sell('B')).invoiceNo.endsWith('-0002')).toBe(true);
+    expect((await sell('<x>')).invoiceNo).toMatch(/^INV-[2-9A-Z]{3}-\d{8}-0003$/);
+  });
+
   it('nomor invoice berurutan & melanjutkan nota hari ini yang sudah ada', async () => {
     const a = await commitSale(db, { totals: cartOf([indomie(1)]), payments: [{ method: 'qris', amount: 3500 }] });
     const ymd = a.invoiceNo.slice(8, 16);

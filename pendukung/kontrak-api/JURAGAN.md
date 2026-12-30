@@ -25,7 +25,7 @@
 | Katalog toko lain `GET /juragan/products` | ✅ + test | **belum dipakai** (pilih produk tujuan manual saat kirim stok belum ada) |
 | Karyawan, ekspor Excel/PDF, logo struk dikunci per paket | — (di app) | ✅ |
 | Langganan habis (J7) | ✅ + test | ✅ |
-| **J12** kode toko di invoice | ✅ `storeCode` (migrasi 0017, 2026-11-20) | ⏳ app belum memakai — masih `INV-YYYYMMDD-NNNN` |
+| **J12** kode toko di invoice | ✅ `storeCode` (migrasi 0017, 2026-11-20) | ✅ HP `INV-A-YYYYMMDD-NNNN` (1.4.0+23) · web `INV-A-<perangkat>-YYYYMMDD-NNNN` |
 | **J13** pemberitahuan sebelum penguncian | — | ⏳ sengaja dilewati selama app belum dipakai umum |
 | **§3.4** dasbor web pemilik (pemilih toko) | ⏳ belum ada (`/dashboard` hanya admin Sirko) | — |
 

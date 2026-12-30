@@ -1,11 +1,8 @@
 import { createSignal } from 'solid-js';
+import { HP } from './breakpoints';
 
-/**
- * Lebar layar HP (≤ 700px) → tampilan disamakan dengan aplikasi HP (app bar + navigasi bawah,
- * Material 3). Batas sama dengan `@media (max-width: 700px)` di mobile.css.
- */
-const MQ = '(max-width: 700px)';
-const mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(MQ) : null;
+/** Tampilan HP & tablet (app bar + navigasi bawah, Material 3) — batas sama dengan `@media (--hp)` di CSS. */
+const mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(HP) : null;
 const [mobile, setMobile] = createSignal(mql?.matches ?? false);
 mql?.addEventListener('change', (e) => setMobile(e.matches));
 

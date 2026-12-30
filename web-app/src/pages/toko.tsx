@@ -102,7 +102,7 @@ function StoresTab() {
           )}
         </For>
       </div>
-      <div class="card" style={{ 'margin-top': '14px', 'max-width': '520px' }}>
+      <div class="card" style={{ 'margin-top': '14px' }}>
         <h2>Tambah toko / cabang</h2>
         <Show when={hasFeature('multi_store')} fallback={<p class="small">Punya lebih dari satu toko? <b>Paket Juragan</b> (maks. 3 toko) membuat semua toko bisa dikelola dari satu akun. <a href="/app/langganan">Lihat paket</a></p>}>
           <form class="row-btns" onSubmit={add}>
@@ -292,7 +292,7 @@ export function LanggananPage() {
         Paket sekarang: <PlanBadge size="md" />
         <Show when={left() !== null}> · berlaku {left()} hari lagi</Show>
       </p>
-      <div class="card" style={{ 'max-width': '640px', 'margin-bottom': '14px' }}>
+      <div class="card" style={{ 'margin-bottom': '14px' }}>
         <b>Isi Paket Juragan</b>
         <ul class="plan-list">
           <li>Sampai 3 toko/cabang dalam satu akun, laporan gabungan & transfer stok antar-toko</li>
@@ -303,7 +303,7 @@ export function LanggananPage() {
       <Show when={!online()}><div class="alert warn">Berlangganan butuh internet.</div></Show>
       <Show when={error() || catalog.error}><div class="alert err">{error() || errText(catalog.error)}</div></Show>
       <Show when={!checkout()}>
-        <div class="cards">
+        <div class="cards plan-cards">
           <For each={catalog()?.prices ?? []}>
             {(p) => (
               <div class="card">
@@ -318,7 +318,7 @@ export function LanggananPage() {
       </Show>
       <Show when={checkout()}>
         {(c) => (
-          <div class="card topup" style={{ 'max-width': '520px' }}>
+          <div class="card topup">
             <Show when={c().status === 'pending'}>
               <h2>Bayar {rp(c().amount)}</h2>
               <Show

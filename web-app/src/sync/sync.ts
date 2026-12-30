@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../lib/version';
 import { BACKUP_TABLES } from '@shared/backup-tables';
 import { deviceId, type Row, type StoreDb } from '../db/db';
 import { recomputeProducts, recomputeVariants, recomputeWallets } from '../db/ledger';
@@ -12,7 +13,6 @@ import { recomputeProducts, recomputeVariants, recomputeWallets } from '../db/le
  *       yang belum di-push & lebih baru tidak ditimpa. Lalu stok/saldo dihitung ulang dari ledger.
  */
 
-export const APP_VERSION = 'web-0.1.0';
 export const SCHEMA_VERSION = 10;
 const BATCH = 500;
 

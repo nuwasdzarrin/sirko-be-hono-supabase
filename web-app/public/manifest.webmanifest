@@ -1,13 +1,19 @@
 {
+  "id": "/app",
   "name": "Sirko — Kasir Toko",
   "short_name": "Sirko",
   "description": "Kasir toko Sirko di HP & komputer. Gratis untuk satu toko, tetap jalan tanpa internet.",
   "start_url": "/app",
   "scope": "/app",
   "display": "standalone",
+  "launch_handler": { "client_mode": "focus-existing" },
   "background_color": "#F9F9FF",
   "theme_color": "#415F91",
   "lang": "id",
+  "screenshots": [
+    { "src": "/app/screenshot-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Kasir Sirko di komputer" },
+    { "src": "/app/screenshot-narrow.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Kasir Sirko di HP" }
+  ],
   "icons": [
     {
       "src": "/app/icon-192.png",

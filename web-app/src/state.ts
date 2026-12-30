@@ -49,7 +49,7 @@ export const activeStore = createMemo(() => {
   const bid = s?.activeBusinessId;
   if (!s || !bid) return null;
   const tok = s.vault[bid];
-  return { id: bid, name: tok?.businessName ?? s.businesses.find((b) => b.id === bid)?.name ?? 'Toko', hasToken: !!tok };
+  return { id: bid, name: tok?.businessName ?? s.businesses.find((b) => b.id === bid)?.name ?? 'Toko', code: s.businesses.find((b) => b.id === bid)?.storeCode ?? null, hasToken: !!tok };
 });
 
 export const can = (p: Permission) => !!user()?.permissions.has(p);

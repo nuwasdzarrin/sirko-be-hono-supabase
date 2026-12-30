@@ -9,7 +9,7 @@ import { METHOD_LABEL, PAYMENT_METHODS, type PaymentMethod } from '../pos/calc';
 import { getBool, KEY_REQUIRE_OPEN_BILL, paymentOptions } from '../pos/repo';
 import { savePaymentOptions, saveStoreIdentity, setRequireOpenBill } from '../manage/repo';
 import { LogoStrukCard } from '../ui/logo-struk';
-import { APP_VERSION } from '../sync/sync';
+import { VERSION_LABEL } from '../lib/version';
 
 /** Pengaturan — isi sama dengan halaman Pengaturan aplikasi HP (toko, wajib shift, metode bayar, password). */
 export function PengaturanPage() {
@@ -101,7 +101,8 @@ export function PengaturanPage() {
 
         <div class="card">
           <h2>Tentang</h2>
-          <p class="small mut">Sirko web {APP_VERSION}. Data toko tersimpan di browser ini & disinkronkan ke server. Kunjungi menu "Sinkronisasi" untuk detail.</p>
+          <p><b>Sirko Web</b> · {VERSION_LABEL}</p>
+          <p class="small mut">Data toko tersimpan di browser ini & disinkronkan ke server. Kunjungi menu "Sinkronisasi" untuk detail.</p>
         </div>
       </div>
       <Toast msg={saved()} />

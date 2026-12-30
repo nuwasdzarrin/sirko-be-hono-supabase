@@ -6,11 +6,14 @@ import { ppobStatus } from '../cloud/ppob';
 import { rp } from '../pos/calc';
 import { PlanBadge } from './plan-badge';
 import { NotifBell } from './notif-bell';
+import { VERSION, VERSION_LABEL } from '../lib/version';
+import { installWay } from '../lib/install';
+import { startInstall } from './install';
 import { activeStore, can, hasFeature, lockToUserPicker, online, sync, syncNow, user } from '../state';
 
 /**
  * Kerangka aplikasi — satu sistem untuk HP & desktop (tata letak adaptif Material 3):
- *  - HP (≤ 700px): app bar + bar turunan "← Judul" + NavigationBar bawah (AppShell Flutter).
+ *  - HP & tablet: app bar + bar turunan "← Judul" + NavigationBar bawah (AppShell Flutter).
  *  - Desktop: navigation drawer (sidebar) berisi menu yang SAMA + app bar judul halaman.
  * Elemen keduanya dirender; CSS memilih yang tampil (theme.css / mobile.css).
  */
@@ -209,6 +212,7 @@ export function DesktopSidebar(props: { onLogout: () => void }) {
         <button class="d-nav-item" onClick={() => props.onLogout()}><Icon name="logout" /><span>Keluar</span></button>
       </Show>
       </Show>
+      <div class="d-version" title={VERSION_LABEL}>{sidebarOpen() ? VERSION_LABEL : `v${VERSION}`}</div>
     </aside>
   );
 }
@@ -253,6 +257,9 @@ export function DesktopTopBar() {
       <span class="spacer" />
       <Show when={!isFocusMode(path()) && ok(kasir)}>
         <button class="btn tonal d-kasir" onClick={() => nav('/kasir')}><Icon name="pointOfSale" size={20} />Buka Kasir</button>
+      </Show>
+      <Show when={installWay() && !isFocusMode(path())}>
+        <button class="m-chip" title="Pasang Sirko sebagai aplikasi di komputer ini" onClick={startInstall}><Icon name="installDesktop" size={18} />Pasang aplikasi</button>
       </Show>
       <SyncChip />
       <NotifBell />
