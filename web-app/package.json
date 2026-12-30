@@ -1,7 +1,7 @@
 {
   "name": "sirko-web-app",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Sirko di browser (sirkopos.com/app) — SolidJS + Dexie, offline-first, sync ke /v1/backup.",
   "scripts": {

@@ -43,7 +43,7 @@ const transferSchema = z.object({
         toProductId: z.string().uuid(),
         variantId: z.string().uuid().nullish(),
         toVariantId: z.string().uuid().nullish(),
-        qty: z.number().int('Jumlah harus bilangan bulat').positive('Jumlah harus lebih dari 0').max(1_000_000),
+        qty: z.number().int('Jumlah harus bilangan bulat').positive('Jumlah harus lebih dari 0').max(999_999, 'Jumlah maksimal 999.999'),
       }),
     )
     .min(1, 'Isi minimal satu barang')

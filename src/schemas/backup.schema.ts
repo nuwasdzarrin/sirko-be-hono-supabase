@@ -14,13 +14,17 @@ const safeInt = z
   .int()
   .refine((n) => Number.isSafeInteger(n), 'Integer di luar rentang aman');
 
+/** Kolom `integer`: satu angka kebesaran dulu menggagalkan SELURUH push (22003) → tolak barisnya saja. */
+const INT32_MAX = 2_147_483_647;
+const int32 = safeInt.refine((n) => Math.abs(n) <= INT32_MAX, 'Angka terlalu besar');
+
 function colSchema(col: Col): z.ZodTypeAny {
   switch (col.type) {
     case 'text':
       return z.string().nullish();
     case 'int':
     case 'money':
-      return safeInt.nullish();
+      return (col.int32 ? int32 : safeInt).nullish();
     case 'bool':
       return z.boolean().nullish();
     case 'uuid':

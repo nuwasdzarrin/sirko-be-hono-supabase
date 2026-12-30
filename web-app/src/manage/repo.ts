@@ -2,7 +2,7 @@ import type { Row, StoreDb } from '../db/db';
 import { hashPin, uuid } from '../lib/crypto';
 import { encodePermissions, resolvePermissions, type AppRole, type Permission } from '../lib/permissions';
 import type { PaymentMethod } from '../pos/calc';
-import { KEY_DEFAULT_CASH_WALLET, getSetting, PosError, setSetting, type PaymentOptions } from '../pos/repo';
+import { assertStock, KEY_DEFAULT_CASH_WALLET, getSetting, PosError, setSetting, type PaymentOptions } from '../pos/repo';
 
 /**
  * Kelola toko (Fase 3) — salinan perilaku repositori aplikasi Flutter agar baris tersinkron identik:
@@ -62,6 +62,8 @@ export async function barcodeOwner(db: StoreDb, code: string, exceptProductId?: 
 export async function createProduct(db: StoreDb, i: ProductInput): Promise<string> {
   const now = Date.now();
   const stock = i.hasVariants ? 0 : i.stock ?? 0;
+  assertStock(stock);
+  assertStock(i.minStock, 'Stok minimum');
   const p = fresh(now, {
     name: i.name.trim(), barcode: blank(i.barcode), categoryId: i.categoryId || null, unitId: i.unitId || null,
     costPrice: i.costPrice, sellingPrice: i.sellingPrice, stock, minStock: i.minStock ?? null, expiryDate: i.expiryDate ?? null,
@@ -75,6 +77,8 @@ export async function createProduct(db: StoreDb, i: ProductInput): Promise<strin
 }
 
 export async function updateProduct(db: StoreDb, id: string, i: ProductInput): Promise<void> {
+  assertStock(i.stock);
+  assertStock(i.minStock, 'Stok minimum');
   await txn(db, ['products', 'stock_logs'], async () => {
     const now = Date.now();
     const cur = await db.t('products').get(id);
@@ -108,6 +112,7 @@ export interface VariantInput {
 export async function createVariant(db: StoreDb, productId: string, i: VariantInput): Promise<string> {
   const now = Date.now();
   const stock = i.stock ?? 0;
+  assertStock(stock);
   const v = fresh(now, { productId, name: i.name.trim(), barcode: blank(i.barcode), sellingPrice: i.sellingPrice, costPrice: i.costPrice, stock });
   await txn(db, ['product_variants', 'stock_logs'], async () => {
     await db.t('product_variants').put(v);
@@ -117,6 +122,7 @@ export async function createVariant(db: StoreDb, productId: string, i: VariantIn
 }
 
 export async function updateVariant(db: StoreDb, id: string, i: VariantInput): Promise<void> {
+  assertStock(i.stock);
   await txn(db, ['product_variants', 'stock_logs'], async () => {
     const now = Date.now();
     const cur = await db.t('product_variants').get(id);
@@ -136,6 +142,7 @@ export const deleteVariant = (db: StoreDb, id: string) => softDelete(db, 'produc
 
 export async function saveWholesale(db: StoreDb, productId: string, tier: { id?: string; minQty: number; price: number }): Promise<void> {
   if (tier.minQty < 2) throw new PosError('Jumlah minimal grosir harus 2 atau lebih.');
+  assertStock(tier.minQty, 'Jumlah minimal grosir');
   if (tier.price <= 0) throw new PosError('Harga grosir harus lebih dari 0.');
   const now = Date.now();
   const clash = (await db.t('wholesale_prices').where('productId').equals(productId).toArray()).find((w) => live(w) && w.id !== tier.id && Number(w.minQty) === tier.minQty);
@@ -150,6 +157,7 @@ export const deleteWholesale = (db: StoreDb, id: string) => softDelete(db, 'whol
 
 /** Set stok ke angka fisik (InventoryRepository.adjust): log `adjustment` sebesar selisih. */
 export async function adjustStock(db: StoreDb, productId: string, variantId: string | null, newQty: number, note?: string): Promise<number> {
+  assertStock(newQty);
   return txn(db, ['products', 'product_variants', 'stock_logs'], async () => {
     const now = Date.now();
     const table = variantId ? 'product_variants' : 'products';
@@ -173,6 +181,7 @@ export async function stockIn(db: StoreDb, lines: Array<{ productId: string; qty
       const p = await db.t('products').get(l.productId);
       if (!p) continue;
       const after = Number(p.stock ?? 0) + l.qty;
+      assertStock(after, `Stok "${p.name}"`);
       await db.t('products').update(p.id, touch(now, { stock: after }));
       await db.t('stock_logs').put(logRow(now, { productId: p.id, type: 'in', qtyChange: l.qty, stockAfter: after, refType: 'stock_in' }));
       updated++;
@@ -219,10 +228,12 @@ export async function stockInSession(db: StoreDb, lines: StockInLine[]): Promise
         const p = await db.t('products').get(l.productId);
         if (!p) continue;
         const after = Number(p.stock ?? 0) + l.qty;
+        assertStock(after, `Stok "${p.name}"`);
         await db.t('products').update(p.id, touch(now, { stock: after }));
         await db.t('stock_logs').put(logRow(now, { productId: p.id, type: 'in', qtyChange: l.qty, stockAfter: after, refType: 'stock_in' }));
         updated++;
       } else {
+        assertStock(l.qty, `Stok "${l.name.trim()}"`);
         const p = fresh(now, {
           name: l.name.trim(), barcode: blank(l.barcode), categoryId: await findOrCreate('categories', l.categoryName, cats), unitId: await findOrCreate('units', l.unitName, units),
           costPrice: l.costPrice, sellingPrice: l.sellingPrice, stock: l.qty, minStock: null, expiryDate: null,

@@ -434,7 +434,7 @@ function OpnameSession(props: { id: string; onClose: () => void; say: (m: string
                 <td class="num" data-l="Di aplikasi">{num(Number(i.systemQty))}</td>
                 <td class="num" data-l="Hasil hitung">
                   <Show when={draft()} fallback={num(Number(i.physicalQty))}>
-                    <input class="mini" inputmode="numeric" value={Number(i.physicalQty)} aria-label={`Fisik ${i.nameSnapshot}`} onFocus={(e) => e.currentTarget.select()} onChange={(e) => { const n = parseInt(e.currentTarget.value, 10); if (Number.isFinite(n) && n >= 0) void setPhysical(db()!, i.id, n); }} />
+                    <input class="mini" inputmode="numeric" value={Number(i.physicalQty)} aria-label={`Fisik ${i.nameSnapshot}`} onFocus={(e) => e.currentTarget.select()} onChange={(e) => { const n = parseInt(e.currentTarget.value, 10); const el = e.currentTarget; if (Number.isFinite(n) && n >= 0) setPhysical(db()!, i.id, n).catch((err) => { el.value = String(i.physicalQty); props.say(msg(err)); }); }} />
                   </Show>
                 </td>
                 <td class={`num ${Number(i.diff) < 0 ? 'bad-t' : ''}`} data-l="Selisih">{Number(i.diff) ? `${Number(i.diff) > 0 ? '+' : ''}${num(Number(i.diff))}` : '—'}</td>
