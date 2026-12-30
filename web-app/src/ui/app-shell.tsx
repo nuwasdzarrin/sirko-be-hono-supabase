@@ -6,6 +6,7 @@ import { ppobStatus } from '../cloud/ppob';
 import { rp } from '../pos/calc';
 import { PlanBadge } from './plan-badge';
 import { NotifBell } from './notif-bell';
+import { VERSION, VERSION_LABEL } from '../lib/version';
 import { installWay } from '../lib/install';
 import { startInstall } from './install';
 import { activeStore, can, hasFeature, lockToUserPicker, online, sync, syncNow, user } from '../state';
@@ -211,6 +212,7 @@ export function DesktopSidebar(props: { onLogout: () => void }) {
         <button class="d-nav-item" onClick={() => props.onLogout()}><Icon name="logout" /><span>Keluar</span></button>
       </Show>
       </Show>
+      <div class="d-version" title={VERSION_LABEL}>{sidebarOpen() ? VERSION_LABEL : `v${VERSION}`}</div>
     </aside>
   );
 }

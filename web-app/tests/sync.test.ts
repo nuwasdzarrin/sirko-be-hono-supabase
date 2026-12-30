@@ -90,7 +90,7 @@ describe('push', () => {
     expect(Object.keys(body.tables)).toEqual(['products']);
     expect(body.tables.products.map((p: Row) => p.id).sort()).toEqual(['bad', 'ok', 'stale']);
     expect(body.tables.products[0]).not.toHaveProperty('_dirty');
-    expect(body.clientInfo).toMatchObject({ appVersion: 'web-0.1.0', schemaVersion: 10 });
+    expect(body.clientInfo).toMatchObject({ appVersion: expect.stringMatching(/^web-\d+\.\d+\.\d+$/), schemaVersion: 10 });
     expect(r).toEqual({ sent: 2, rejected: 1 });
     expect((await db.t('products').get('ok'))!._dirty).toBe(1); // berubah lagi → push berikutnya
     expect((await db.t('products').get('stale'))!._dirty).toBe(0);

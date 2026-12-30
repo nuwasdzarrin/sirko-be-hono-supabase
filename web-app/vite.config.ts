@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import solid from 'vite-plugin-solid';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expandMedia } from './src/lib/breakpoints';
 
@@ -28,7 +29,11 @@ export default defineConfig({
   base: '/app/',
   plugins: [breakpoints, solid(), assetManifest],
   // Id build → URL service worker berubah tiap rilis → browser memasang SW baru & menyimpan aset baru.
-  define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
+  define: {
+    __BUILD_ID__: JSON.stringify(Date.now().toString(36)),
+    __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version),
+    __BUILD_DATE__: JSON.stringify(new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })),
+  },
   resolve: {
     alias: { '@shared': fileURLToPath(new URL('../src/db', import.meta.url)) },
   },

@@ -1027,6 +1027,18 @@ input, select, textarea { scroll-margin: 96px 0 120px; }
   .split-detail .form-foot { bottom: -20px; padding-bottom: 20px; margin-bottom: -20px; }
 }
 
+/* Versi: selalu terlihat di dasar sidebar desktop. */
+.d-version { display: none; }
+.d-nav-item { scroll-margin-bottom: 48px; }
+@media (--desktop) {
+  .d-version {
+    display: block; position: sticky; bottom: -12px; flex: none; margin: auto -12px -12px; padding: 8px 12px; text-align: center;
+    background: var(--m-container-low); border-top: 1px solid var(--m-outline-variant);
+    font: 400 12px/16px Roboto, sans-serif; color: var(--m-on-surface-variant);
+  }
+  .d-collapsed .d-version { bottom: -8px; margin: auto -6px -8px; padding: 6px 2px; }
+}
+
 /* ── Ajakan pasang aplikasi (PWA) ───────────────────────────────────────── */
 .install-card {
   position: fixed; right: 24px; bottom: 24px; z-index: 40; width: min(400px, calc(100vw - 24px)); padding: 16px;
