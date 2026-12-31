@@ -1,12 +1,15 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
 import { app } from '../../src/app.js';
 import { sql } from '../../src/db/client.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { uuid } from '../../src/lib/uuid.js';
 import { setNotifyTransport, type AdminNotice } from '../../src/lib/notify.js';
+import { setMailTransport, type MailMessage } from '../../src/lib/mail.js';
 import { setQrisAppConfig, setQrisAppTransport, type QrisInvoice } from '../../src/lib/qrisapp.js';
 import * as points from '../../src/services/points.service.js';
+import { confirmPayment } from '../../src/services/subscription.service.js';
+import { topupPaidEmail } from '../../src/services/payment-mail.service.js';
 import { reconcilePaid } from '../../src/services/qris-payment.service.js';
 import { registerOwnerStore } from '../helpers/owner-store.js';
 
@@ -107,12 +110,22 @@ suite('Pembayaran QRISApp — top-up Poin & langganan Juragan', () => {
   let businessId = '';
   let accountId = '';
   const notices: AdminNotice[] = [];
+  const mails: MailMessage[] = [];
+  let mailDown = false;
+  const mailsLike = (s: string) => mails.filter((m) => m.subject.includes(s));
   const restores: Array<() => void> = [];
 
   beforeAll(async () => {
     await runMigrations(sql);
     await sql`DELETE FROM app_config WHERE key = 'points'`;
     restores.push(setNotifyTransport(async (n) => void notices.push(n)));
+    restores.push(
+      setMailTransport(async (m) => {
+        if (mailDown) throw new Error('Resend mati');
+        mails.push(m);
+        return { ok: true, id: 'uji' };
+      }),
+    );
     restores.push(setQrisAppTransport(fakeQrisApp));
     restores.push(setQrisAppConfig({ apiKey: 'qa_live_test', qrisId: QRIS_ID, webhookSecret: SECRET }));
     const { json } = await registerOwnerStore({
@@ -186,6 +199,26 @@ suite('Pembayaran QRISApp — top-up Poin & langganan Juragan', () => {
     expect(done).toMatchObject({ status: 'paid', confirmedBy: 'qrisapp' });
     await new Promise((res) => setTimeout(res, 20));
     expect(notices.filter((n) => n.text.includes('Top-up Poin lunas')).length).toBe(1);
+    // Pemilik menerima satu email walau webhook datang tiga kali.
+    await vi.waitFor(() => expect(mailsLike('Top-up berhasil').length).toBeGreaterThan(0));
+    await new Promise((res) => setTimeout(res, 100));
+    const [m, ...lain] = mailsLike('Top-up berhasil');
+    expect(lain).toHaveLength(0);
+    const nf = (v: number) => new Intl.NumberFormat('id-ID').format(v);
+    expect(m!.to).toEqual([`qris-${tag}@toko.id`]);
+    expect(m!.subject).toBe(`Top-up berhasil, ${nf(t.transferAmount)} Poin sudah masuk`);
+    expect(m!.text).toContain(`Saldo setelah top-up: ${nf(after)} Poin`);
+  });
+
+  it('email gagal terkirim → Poin tetap masuk', async () => {
+    const t = (await req('POST', '/v1/points/topups', token, { amount: 20_000 })).json.data.topup;
+    const before = await points.balanceOf(accountId);
+    mailDown = true;
+    pay(t.qrisappInvoiceId);
+    expect(await webhook(t.qrisappInvoiceId)).toBe(200);
+    await new Promise((res) => setTimeout(res, 100));
+    mailDown = false;
+    expect((await points.balanceOf(accountId)) - before).toBe(t.transferAmount);
   });
 
   it('webhook tak sampai → polling app (GET /topups/:id) mendeteksi lunas', async () => {
@@ -246,6 +279,21 @@ suite('Pembayaran QRISApp — top-up Poin & langganan Juragan', () => {
     expect(subs).toHaveLength(1);
     await new Promise((res) => setTimeout(res, 20));
     expect(notices.some((n) => n.text.includes('Langganan Juragan lunas'))).toBe(true);
+    await vi.waitFor(() => expect(mailsLike('Paket Juragan')).toHaveLength(1));
+    expect(mailsLike('Paket Juragan')[0]).toMatchObject({ to: [`qris-${tag}@toko.id`], subject: 'Paket Juragan Anda sudah aktif' });
+
+    // Perpanjangan yang dikonfirmasi admin → email "diperpanjang" dengan tanggal akhir yang disambung.
+    const co3 = (await req('POST', '/v1/plan/checkout', token, { period: 'monthly' })).json.data;
+    const r3 = await confirmPayment(co3.id, 'admin-uji');
+    await vi.waitFor(() => expect(mailsLike('Paket Juragan')).toHaveLength(2));
+    const until = new Date(r3.endsAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric' });
+    expect(mailsLike('Paket Juragan')[1]!.subject).toBe(`Paket Juragan diperpanjang sampai ${until}`);
+  });
+
+  it('isi email: nama & toko di-escape', () => {
+    const m = topupPaidEmail({ name: '<b>Budi</b>', storeName: 'A & "B"', points: 50_101, balance: 60_000, paidAt: Date.now() });
+    expect(m.html).not.toContain('<b>Budi</b>');
+    expect(m.html).toContain('A &#38; &#34;B&#34;');
   });
 
   it('Tagihan Sirko: gabungan top-up & langganan; yang menunggu membawa QR-nya (lanjut tanpa QR baru); hanya pemilik', async () => {

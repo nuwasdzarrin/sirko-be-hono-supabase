@@ -6,6 +6,7 @@ import { AppError, forbidden, notFound, validation } from '../lib/errors.js';
 import * as plans from './plan.service.js';
 import { notifyAdmin, tgEsc } from '../lib/notify.js';
 import * as qa from '../lib/qrisapp.js';
+import { mailPlanPaid } from './payment-mail.service.js';
 import type { EffectivePlan, PlanPeriod } from './plan.service.js';
 
 /**
@@ -408,7 +409,8 @@ export function addPeriod(ms: number, period: PlanPeriod): number {
  * tetap boleh dikonfirmasi (dana masuk terlambat). Konfirmasi ganda ditolak.
  */
 export async function confirmPayment(id: string, admin: string): Promise<{ startsAt: number; endsAt: number }> {
-  const r = await confirmPaymentTx(id, admin);
+  const { accountId, period, total, paidAt, ...r } = await confirmPaymentTx(id, admin);
+  void mailPlanPaid(accountId, id, { period, total, paidAt, endsAt: r.endsAt, renewal: r.startsAt > paidAt });
   if (admin !== 'qrisapp') {
     const [p] = await sql<{ inv: string | null }[]>`SELECT qrisapp_invoice_id AS inv FROM subscription_payments WHERE id = ${id}`;
     await qa.markPaidQuietly(p?.inv); // samakan catatan QRISApp
@@ -416,7 +418,10 @@ export async function confirmPayment(id: string, admin: string): Promise<{ start
   return r;
 }
 
-async function confirmPaymentTx(id: string, admin: string): Promise<{ startsAt: number; endsAt: number }> {
+async function confirmPaymentTx(
+  id: string,
+  admin: string,
+): Promise<{ startsAt: number; endsAt: number; accountId: string; period: PlanPeriod; total: number; paidAt: number }> {
   const now = nowMs();
   return sql.begin(async (tx) => {
     const [p] = await tx<PaymentRow[]>`
@@ -437,7 +442,7 @@ async function confirmPaymentTx(id: string, admin: string): Promise<{ startsAt: 
              WHERE id = ${id}`;
     await tx`INSERT INTO subscriptions (id, account_id, plan, period, starts_at, ends_at, payment_id, created_by, created_at)
              VALUES (${uuid()}, ${accountId}, 'juragan', ${p.period as string}, ${startsAt}, ${endsAt}, ${id}, 'payment', ${now})`;
-    return { startsAt, endsAt };
+    return { startsAt, endsAt, accountId, period: p.period as PlanPeriod, total: Number(p.amount), paidAt: now };
   });
 }
 

@@ -5,6 +5,7 @@ import { nowMs } from '../lib/time.js';
 import { AppError, forbidden, notFound, validation } from '../lib/errors.js';
 import type { Role } from '../lib/permissions.js';
 import { notifyAdmin, tgEsc } from '../lib/notify.js';
+import { mailTopupPaid } from './payment-mail.service.js';
 import * as qa from '../lib/qrisapp.js';
 
 const rupiah = (v: number) => 'Rp ' + new Intl.NumberFormat('id-ID').format(v);
@@ -620,7 +621,8 @@ async function confirmTopup(
   const t = await getTopup(id);
   if (!t) return { ok: false, message: 'Top-up tidak ditemukan.' };
   const note = opts.note;
-  return sql.begin(async (tx) => {
+  let paid: { balance: number; paidAt: number } | null = null;
+  const res = await sql.begin(async (tx) => {
     const ts = nowMs();
     const upd = await tx`
       UPDATE point_topups SET status = 'paid', paid_at = ${ts}, confirmed_by = ${by},
@@ -638,8 +640,12 @@ async function confirmTopup(
       note: `Top-up ${rupiah(t.transferAmount)} (kode unik ${t.uniqueCode})${t.qrisappInvoiceId ? ' via QRIS' : ''}`,
       createdBy: opts.createdBy,
     });
+    paid = { balance: r.balanceAfter, paidAt: ts };
     return { ok: true, message: `Top-up dikonfirmasi: +${rupiah(t.transferAmount).replace('Rp ', '')} Poin untuk ${t.businessName ?? 'toko'} (saldo ${rupiah(r.balanceAfter).replace('Rp ', '')}).` };
   });
+  const p = paid as { balance: number; paidAt: number } | null;
+  if (p) void mailTopupPaid(t.accountId, id, { storeName: t.businessName, points: t.transferAmount, ...p });
+  return res;
 }
 
 export async function adminRejectTopup(id: string, admin: string, note: string | null): Promise<{ ok: boolean; message: string }> {
