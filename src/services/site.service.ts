@@ -71,7 +71,8 @@ const toPost = (r: Row): SitePost => ({
 /** Slug yang dipakai rute sistem — tak boleh jadi slug halaman. */
 const RESERVED = new Set([
   'blog', 'dashboard', 'v1', 'assets', 'img', 'sitemap', 'robots', 'feed', 'llms', 'favicon', 'kategori',
-  'login', 'admin', 'api', 'static', 'site', 'manifest', 'kontak', 'hapus-akun', 'daftar-tunggu', 'fonts', '404',
+  'login', 'admin', 'api', 'static', 'site', 'manifest', 'kontak', 'hapus-akun', 'daftar-tunggu', 'fonts', '404', 'unduh',
+  'aplikasi-kasir-koperasi',
 ]);
 
 // ── Baca (publik) ────────────────────────────────────────────────────────────
