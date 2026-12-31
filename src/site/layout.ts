@@ -283,6 +283,7 @@ export function footer(): string {
     </div>
     <nav aria-label="Produk"><h3>Produk</h3><ul>
       <li><a href="/aplikasi-kasir-warung">Aplikasi kasir warung</a></li>
+      <li><a href="/aplikasi-kasir-koperasi">Kasir koperasi</a></li>
       <li><a href="/aplikasi-kasir-offline">Kasir offline</a></li>
       <li><a href="/aplikasi-kasbon">Catatan kasbon</a></li>
       <li><a href="/jualan-pulsa-token-listrik">Pulsa &amp; token listrik</a></li>

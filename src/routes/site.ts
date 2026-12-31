@@ -10,6 +10,7 @@ import { render404, renderBlogIndex, renderPost, renderStaticPage } from '../sit
 import { siteHost, siteUrl, SITE_NAME, SITE_SCRIPT_SRC, TAGLINE } from '../site/layout.js';
 import { contentSpamReason, formTokenProblem, turnstileEnabled, turnstileProblem, TURNSTILE_ORIGIN } from '../site/antispam.js';
 import { escHtml } from '../site/markdown.js';
+import { KOPERASI_PATH, renderKoperasi } from '../site/koperasi.js';
 import { liveTools, TOOLS, toolByPath } from '../site/tools.js';
 import { renderContact, renderDeleteAccount, type FormState } from '../site/forms.js';
 import { clientIp, hitRateLimit } from '../services/account.service.js';
@@ -92,6 +93,17 @@ siteRoutes.get('/img/blog/:file{[a-z0-9-]+\\.(?:webp|jpg)}', async (c, next) => 
 siteRoutes.get('/favicon.ico', longCache, serveStatic({ path: `${ROOT}/favicon.ico` }));
 // Skrip alat gratis (/alat/*) — same-origin, lolos CSP script-src 'self'.
 siteRoutes.use('/js/*', longCache, serveStatic({ root: ROOT }));
+// Berkas unduhan (brosur PDF). noindex: yang dicari orang adalah halaman HTML-nya.
+siteRoutes.use(
+  '/unduh/*',
+  async (c, next) => {
+    await next();
+    if (c.res.status !== 200) return;
+    c.header('Cache-Control', 'public, max-age=3600');
+    c.header('X-Robots-Tag', 'noindex');
+  },
+  serveStatic({ root: ROOT }),
+);
 siteRoutes.use(
   '/fonts/*',
   async (c, next) => {
@@ -131,6 +143,7 @@ siteRoutes.get('/sitemap.xml', async (c) => {
     { loc: siteUrl('/'), lastmod: newest || undefined },
     ...(posts.length ? [{ loc: siteUrl('/blog'), lastmod: Math.max(...posts.map(site.modifiedOf)) }] : []),
     ...cats.map((k) => ({ loc: siteUrl(`/blog/kategori/${k.slug}`) })),
+    { loc: siteUrl(KOPERASI_PATH) },
     { loc: siteUrl('/kontak') },
     { loc: siteUrl('/hapus-akun') },
     ...liveTools().map((t) => ({ loc: siteUrl(t.path), lastmod: t.releaseAt })),
@@ -193,6 +206,7 @@ siteRoutes.get('/llms.txt', async (c) => {
 - Tidak dirancang untuk kafe atau restoran.
 
 ## Halaman
+- [Aplikasi kasir koperasi](${siteUrl(KOPERASI_PATH)}): Sirko untuk toko koperasi: kasbon per anggota, stok, dan laporan laba. Tidak mencakup simpan pinjam dan SHU.
 ${all.filter((p) => p.kind === 'page').map(line).join('\n')}
 
 ## Artikel
@@ -276,6 +290,8 @@ siteRoutes.post('/kontak', async (c) => {
   c.header('Cache-Control', 'no-store');
   return c.html(renderContact({ error: r.error, values: r.values }), 422);
 });
+
+siteRoutes.get(KOPERASI_PATH, (c) => html(c, renderKoperasi()));
 
 siteRoutes.get('/hapus-akun', (c) => html(c, renderDeleteAccount(c.req.query('terkirim') === '1' ? { ok: true } : {}), 200, c.req.query('terkirim') ? 'no-store' : undefined));
 siteRoutes.post('/hapus-akun', async (c) => {
