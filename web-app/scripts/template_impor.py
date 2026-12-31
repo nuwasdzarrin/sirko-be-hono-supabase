@@ -1,4 +1,5 @@
-"""Buat ulang template impor barang: python scripts/template_impor.py  (butuh openpyxl)"""
+"""Buat ulang template impor barang & pelanggan: python scripts/template_impor.py  (butuh openpyxl)"""
+from datetime import date
 from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -40,4 +41,38 @@ for rng, maks in (('B2:C5001', 1_000_000_000), ('D2:E5001', 999_999)):
 lembar(wb.create_sheet('Contoh'), CONTOH)
 p = wb.create_sheet('Petunjuk'); p.column_dimensions['A'].width = 100
 for r, t in enumerate(PETUNJUK, 1): p.cell(r, 1, t).font = Font(bold=r == 1, size=13 if r == 1 else 11)
-wb.save(Path(__file__).parent.parent / 'src/import/template-impor-barang.xlsx')
+OUT = Path(__file__).parent.parent / 'src/import'
+wb.save(OUT / 'template-impor-barang.xlsx')
+
+# ── Pelanggan ──
+KOLOM = [('Nama Pelanggan', 30), ('No. HP', 18), ('Alamat', 38), ('Tanggal Lahir', 16), ('Catatan', 30)]
+CONTOH = [
+    ('Budi Santoso', '081234567890', 'Jl. Melati No. 5', date(1990, 8, 17), 'Langganan galon'),
+    ('Siti Aminah', '085712345678', None, None, None),
+    ('Warung Bu Tini', None, 'Pasar Kidul blok B', None, 'Ambil grosir'),
+]
+PETUNJUK = [
+    'Cara mengisi',
+    '1. Isi daftar pelanggan di lembar "Pelanggan", satu baris untuk satu orang.',
+    '2. Yang wajib hanya Nama Pelanggan. Kolom lain boleh dikosongkan.',
+    '3. Tanggal lahir ditulis tanggal/bulan/tahun, misalnya 17/08/1990.',
+    '4. Pelanggan yang nomor HP atau namanya sudah ada akan dilewati, tidak ditimpa.',
+    '5. Hutang tidak diimpor. Hutang di Sirko dicatat dari nota kasbon di Kasir.',
+    '6. Simpan sebagai .xlsx, lalu unggah di Sirko: Pelanggan > Impor.',
+]
+wb = Workbook()
+def pelanggan(ws, baris):
+    for c, (h, w) in enumerate(KOLOM, 1):
+        x = ws.cell(1, c, h)
+        x.font = Font(bold=True, color='FFFFFF'); x.fill = PatternFill('solid', fgColor='0F7B5F'); x.alignment = Alignment(horizontal='center')
+        ws.column_dimensions[x.column_letter].width = w
+    for r in range(2, 502 if not baris else len(baris) + 2):
+        for c, v in enumerate(baris[r - 2] if baris else (), 1): ws.cell(r, c, v)
+        ws.cell(r, 2).number_format = '@'  # Teks: nol di depan nomor HP tetap utuh.
+        ws.cell(r, 4).number_format = 'dd/mm/yyyy'
+    ws.freeze_panes = 'B2'
+ws = wb.active; ws.title = 'Pelanggan'; pelanggan(ws, [])
+pelanggan(wb.create_sheet('Contoh'), CONTOH)
+p = wb.create_sheet('Petunjuk'); p.column_dimensions['A'].width = 100
+for r, t in enumerate(PETUNJUK, 1): p.cell(r, 1, t).font = Font(bold=r == 1, size=13 if r == 1 else 11)
+wb.save(OUT / 'template-impor-pelanggan.xlsx')

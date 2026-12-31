@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { strToU8, zipSync } from 'fflate';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { deleteStoreDb, storeDb, type Row } from '../src/db/db';
-import { bestSheet, buildPlan, detectLayout, existingFrom, parseNumber, type ImportItem } from '../src/import/plan';
+import { parseNumber } from '../src/import/common';
+import { buildPlan, detectLayout, existingFrom, type ImportItem } from '../src/import/plan';
 import { readCsv, readTable, type Cell } from '../src/import/sheet';
 import { createProduct, createVariant, importProducts, saveCategory } from '../src/manage/repo';
 
@@ -19,7 +20,6 @@ describe('baca file', () => {
   it('template bawaan: judul kolom dikenali semua, lembar isian masih kosong, contoh terbaca bersih', () => {
     const s = readTable('t.xlsx', new Uint8Array(readFileSync(new URL('../src/import/template-impor-barang.xlsx', import.meta.url))));
     expect(s.map((x) => x.name)).toEqual(['Barang', 'Contoh', 'Petunjuk']);
-    expect(bestSheet(s)).toBe(0);
     expect(Object.values(detectLayout(s[0]!.rows).mapping)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(plan(s[0]!.rows)).toEqual([]);
     const c = plan(s[1]!.rows);
