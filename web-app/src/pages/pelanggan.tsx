@@ -11,8 +11,10 @@ import { PosError } from '../pos/repo';
 import { createInstallmentPlan, deleteCustomer, installmentStatus, outstandingFor, payDebt, restoreCustomer, saveCustomer } from '../manage/repo';
 import { Empty, Modal, MoneyInput, Toast } from './ui';
 import { Icon } from '../ui/icon';
+import { useExportGate } from '../ui/juragan';
 
 const ImportDialog = lazy(() => import('../import/pelanggan'));
+const DebtPdfDialog = lazy(() => import('../ui/debt-pdf'));
 
 const live = (r: Row) => r.deletedAt == null;
 const msg = (e: unknown) => (e instanceof PosError ? e.message : `Gagal: ${(e as Error).message}`);
@@ -32,6 +34,8 @@ export function PelangganPage() {
   const [filter, setFilter] = createSignal<Filter>(search.f === 'hutang' ? 'debt' : 'all');
   const [importing, setImporting] = createSignal(search.aksi === 'impor');
   const [menu, setMenu] = createSignal(false);
+  const [recap, setRecap] = createSignal(false);
+  const { allowed, gated } = useExportGate({ staff: 'Rekap piutang PDF termasuk Paket Juragan.', owner: 'Rekap piutang PDF termasuk Paket Juragan. Melihat daftar hutang di layar tetap gratis.' });
   const [toast, setToast] = createSignal('');
   const say = (m: string) => {
     setToast(m);
@@ -77,6 +81,9 @@ export function PelangganPage() {
             <button class={`chip ${filter() === 'debt' ? 'on' : ''}`} onClick={() => setFilter('debt')}>Punya hutang</button>
             <Show when={can('recycleBin')}><button class={`chip ${filter() === 'deleted' ? 'on' : ''}`} onClick={() => setFilter('deleted')}>Terhapus</button></Show>
           </div>
+          <Show when={filter() === 'debt' && debtors() > 0 && can('transactionExport')}>
+            <div style={{ padding: '0 16px 8px' }}><button class="btn block" onClick={gated(() => setRecap(true))}><Icon name={allowed() ? 'pictureAsPdf' : 'workspacePremium'} size={18} />Rekap piutang (PDF)</button></div>
+          </Show>
           <div class="m-list">
             <For each={list().slice(0, 500)} fallback={<div class="m-empty"><Icon name="people" size={48} /><b>Belum ada pelanggan</b><span class="small">Tambah pelanggan untuk mencatat kasbon</span><Show when={!customers().some(live)}><button class="btn" onClick={() => setImporting(true)}><Icon name="uploadFile" size={18} />Impor dari Excel</button></Show></div>}>
               {(c) => (
@@ -100,6 +107,7 @@ export function PelangganPage() {
         {(id) => <CustomerDetail id={id === 'baru' ? null : id} onDone={(nid, m) => { if (m) say(m); nav(nid ? `/pelanggan/${nid}` : '/pelanggan'); void syncNow(); }} />}
       </Show>
       <Show when={importing()}><Suspense><ImportDialog onClose={() => setImporting(false)} /></Suspense></Show>
+      <Show when={recap()}><Suspense><DebtPdfDialog onClose={() => setRecap(false)} /></Suspense></Show>
       <Toast msg={toast()} />
     </div>
   );
@@ -123,6 +131,8 @@ function CustomerDetail(props: { id: string | null; onDone: (id: string | null, 
   const [error, setError] = createSignal('');
   const [pay, setPay] = createSignal<{ tx?: Row; inst?: Row; max: number } | null>(null);
   const [plan, setPlan] = createSignal<CreditTx | null>(null);
+  const [bill, setBill] = createSignal(false);
+  const { allowed, gated } = useExportGate({ staff: 'Tagihan PDF termasuk Paket Juragan.', owner: 'Tagihan PDF termasuk Paket Juragan. Mengingatkan lewat WhatsApp tetap gratis.' });
 
   const save = async (e: SubmitEvent) => {
     e.preventDefault();
@@ -166,6 +176,7 @@ function CustomerDetail(props: { id: string | null; onDone: (id: string | null, 
             <div class="row-btns" style={{ margin: '12px 0' }}>
               <button class="btn" onClick={() => { setCf({ ...(c() ?? {}) } as Row); setEditing(true); }}>Ubah data</button>
               <Show when={waLink() && debt() > 0}><a class="btn" href={waLink()!} target="_blank" rel="noopener">Ingatkan via WA</a></Show>
+              <Show when={debt() > 0 && c()?.deletedAt == null}><button class="btn" onClick={gated(() => setBill(true))}><Icon name={allowed() ? 'pictureAsPdf' : 'workspacePremium'} size={18} />Tagihan (PDF)</button></Show>
               <span class="spacer" />
               <Show when={debt() > 0 && c()?.deletedAt == null}><button class="btn primary" onClick={() => setPay({ max: debt() })}>Bayar hutang</button></Show>
             </div>
@@ -245,6 +256,7 @@ function CustomerDetail(props: { id: string | null; onDone: (id: string | null, 
       <Show when={pay()} keyed>
         {(p) => <PayDebtDialog customer={c()!} target={p} onClose={() => setPay(null)} onPaid={(m) => { setPay(null); props.onDone(props.id, m); }} />}
       </Show>
+      <Show when={bill()}><Suspense><DebtPdfDialog customerId={props.id!} onClose={() => setBill(false)} /></Suspense></Show>
       <Show when={plan()} keyed>
         {(ct) => <PlanDialog ct={ct} onClose={() => setPlan(null)} onSaved={() => { setPlan(null); props.onDone(props.id, 'Jadwal cicilan disimpan.'); }} />}
       </Show>

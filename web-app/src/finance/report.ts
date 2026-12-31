@@ -243,7 +243,7 @@ export function toCsv(rows: Array<Array<string | number>>): string {
   return '﻿' + rows.map((r) => r.map(esc).join(';')).join('\r\n');
 }
 
-export function download(filename: string, content: string, type = 'text/csv;charset=utf-8'): void {
+export function download(filename: string, content: BlobPart, type = 'text/csv;charset=utf-8'): void {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement('a');
   a.href = url;
