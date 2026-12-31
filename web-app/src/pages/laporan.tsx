@@ -1,8 +1,7 @@
 import { fmtDate } from '../lib/format';
 import { createEffect, createResource, createSignal, For, Show } from 'solid-js';
-import { useNavigate } from '@solidjs/router';
-import { activeStore, can, db, hasFeature, sync, user } from '../state';
-import { ask } from '../ui/ask';
+import { activeStore, can, db, sync, user } from '../state';
+import { useExportGate } from '../ui/juragan';
 import { METHOD_LABEL, num, rp, type PaymentMethod } from '../pos/calc';
 import { buildReport, download, makeRange, toCsv, type DateRange, type Preset, type ReportBundle } from '../finance/report';
 import { fmtDateTime } from '../pos/receipt';
@@ -50,14 +49,11 @@ export function LaporanPage() {
   const [report] = createResource(() => { const d = db(); return d ? { d, r: range(), at: sync.lastAt, dirty: sync.dirty } : null; }, ({ d, r }) => buildReport(d, r));
   const seeProfit = () => can('viewCostProfit');
   // Unduh & cetak = Paket Juragan, sama dengan aplikasi HP (requireFeature advancedReports).
-  const nav = useNavigate();
-  const canExport = () => hasFeature('advanced_reports');
+  const { allowed: canExport, gated } = useExportGate({
+    staff: 'Unduh dan cetak laporan termasuk Paket Juragan.',
+    owner: 'Unduh laporan Excel/PDF termasuk Paket Juragan. Melihat laporan di layar tetap gratis.',
+  });
   const exportIcon = (name: 'tableView' | 'pictureAsPdf' | 'receiptLong') => (canExport() ? name : 'workspacePremium');
-  const gated = (run: () => unknown) => async () => {
-    if (canExport()) return void run();
-    if (!user()?.isOwner) return void (await ask({ title: 'Butuh Paket Juragan', text: 'Unduh dan cetak laporan termasuk Paket Juragan. Minta pemilik toko berlangganan.', ok: 'Mengerti', cancel: 'Tutup' }));
-    if (await ask({ title: 'Butuh Paket Juragan', text: 'Unduh laporan Excel/PDF termasuk Paket Juragan. Melihat laporan di layar tetap gratis.', ok: 'Lihat Paket Juragan', cancel: 'Nanti saja' })) nav('/langganan');
-  };
   // Tab sama dengan ReportsScreen aplikasi. Ringkasan = Beranda; Karyawan/Shift = menu Lainnya.
   const tabs = (): Array<[Tab, string]> => [
     ['jual', 'Penjualan'], ...(seeProfit() ? [['laba', 'Laba'] as [Tab, string]] : []), ['kas', 'Arus Kas'], ['stok', 'Arus Stok'], ['produk', 'Produk'],
