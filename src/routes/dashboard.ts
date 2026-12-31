@@ -6,8 +6,11 @@ import { dashboardAuthEnabled, endSession, safeNext, sessionInfo, startSession }
 import * as adminSvc from '../services/admin.service.js';
 import { clientIp, hitRateLimit } from '../services/account.service.js';
 import * as usersAdmin from '../services/users-admin.service.js';
+import * as userBills from '../services/user-bills.service.js';
+import { listStoreProducts, parseProductQuery } from '../services/store-products.service.js';
+import { renderStoreProducts } from '../views/store-products.view.js';
 import { botUsername, tgSend } from '../lib/telegram.js';
-import { renderForgot, renderReset, renderProfile, renderUsers, renderUserDetail } from '../views/admin.view.js';
+import { renderForgot, renderReset, renderProfile, renderUsers, renderUserBill, renderUserDetail } from '../views/admin.view.js';
 import { parseVerified } from '../services/catalog.service.js';
 import {
   getOverview,
@@ -402,6 +405,10 @@ dashboardRoutes.get('/businesses/:id', async (c) => {
     const range = resolveRange({ preset: c.req.query('preset'), from: c.req.query('from'), to: c.req.query('to') });
     return sendPage(c, renderStoreReport(detail, await getStoreReport(id, range)));
   }
+  if (tab === 'products') {
+    const filter = parseProductQuery((k) => c.req.query(k));
+    return sendPage(c, renderStoreProducts(detail, await listStoreProducts(id, filter, { page: intParam(c.req.query('page'), 1), limit: 25 })));
+  }
   const table = tab
     ? await getBusinessTable(id, tab, {
         page: intParam(c.req.query('page'), 1),
@@ -751,7 +758,16 @@ dashboardRoutes.get('/users', async (c) => {
 dashboardRoutes.get('/users/:id', async (c) => {
   const d = await usersAdmin.userDetail(c.req.param('id'));
   if (!d) return sendPage(c, renderNotFound('Pengguna tidak ditemukan.', '/dashboard/users'), 404);
-  return sendPage(c, renderUserDetail(d, Date.now()));
+  const filter = userBills.BILL_FILTERS.find((f) => f === c.req.query('bill')) ?? 'semua';
+  const bills = await userBills.listUserBills(d.user.id, { page: intParam(c.req.query('page'), 1), limit: 15, filter });
+  return sendPage(c, renderUserDetail(d, bills, Date.now()));
+});
+
+dashboardRoutes.get('/users/:id/bills/:kind/:billId', async (c) => {
+  const d = await usersAdmin.userDetail(c.req.param('id'));
+  const bill = d && (await userBills.getUserBill(d.user.id, c.req.param('kind'), c.req.param('billId')));
+  if (!d || !bill) return sendPage(c, renderNotFound('Transaksi tidak ditemukan.', d ? `/dashboard/users/${d.user.id}` : '/dashboard/users'), 404);
+  return sendPage(c, renderUserBill(d, bill, Date.now()));
 });
 
 dashboardRoutes.post('/users/:id/delete', async (c) => {

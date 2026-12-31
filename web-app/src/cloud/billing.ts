@@ -27,6 +27,9 @@ export interface Bill {
   storeName: string | null;
   period: 'monthly' | 'yearly' | null;
   note: string | null;
+  invoiceNumber: string;
+  /** Unduh invoice PDF; null = batal/kedaluwarsa/ditolak. */
+  invoicePath: string | null;
 }
 
 const n = (v: unknown) => Number(v ?? 0) || 0;
@@ -49,6 +52,8 @@ const billFromJson = (j: Record<string, unknown>): Bill => ({
   storeName: (j.storeName as string) || null,
   period: j.period === 'yearly' || j.period === 'monthly' ? j.period : null,
   note: (j.note as string) || null,
+  invoiceNumber: String(j.invoiceNumber ?? ''),
+  invoicePath: (j.invoicePath as string) || null,
 });
 
 export async function fetchBills(): Promise<Bill[]> {

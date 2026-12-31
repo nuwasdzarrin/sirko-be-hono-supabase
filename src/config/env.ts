@@ -87,7 +87,7 @@ const rawSchema = z.object({
   // 0 = matikan tugas berkala PPOB (cek order pending) di proses ini.
   PPOB_JOBS: z.string().optional(),
   // Pembayaran QRIS dinamis via QRISApp (top-up Poin & langganan Juragan). Kosong → mode lama
-  // (QRIS statis + kode unik + konfirmasi manual admin).
+  // (QRIS statis + biaya admin + konfirmasi manual admin).
   QRISAPP_API_KEY: z.string().optional(),
   QRISAPP_BASE_URL: z.string().url().default('https://qrisapp.tanotif.com/api/v1'),
   // UUID QRIS tujuan (GET /qris). Kosong → QRIS pertama di akun.

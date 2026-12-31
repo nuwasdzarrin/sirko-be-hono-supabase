@@ -86,7 +86,7 @@ export function renderQueue(pg: PaymentsPage): string {
       return `<div class="pay ${old ? 'old' : ''}">
   <div>
     <div class="amt">${rp(p.amount)}<small>${PERIOD[p.period]} · ${rp(p.baseAmount)} + kode</small></div>
-    <span class="code">Kode unik <b>${esc(p.uniqueCode)}</b> — cocokkan dengan mutasi QRIS/rekening</span>
+    <span class="code">Termasuk biaya admin <b>${esc(helpers.fmtRp(p.uniqueCode))}</b> — cocokkan total dengan mutasi QRIS/rekening</span>
     <div class="kv">
       <span>Akun: ${accountLink(p)}</span>
       <span>Toko: ${p.businessId ? `<a href="/dashboard/businesses/${esc(p.businessId)}"><b>${esc(p.businessName ?? '—')}</b></a>` : '—'}</span>
@@ -111,7 +111,7 @@ export function renderQueue(pg: PaymentsPage): string {
 </div>`;
     })
     .join('');
-  const body = `<p class="mut" style="margin:-6px 0 14px;font-size:13px">Cek mutasi QRIS/rekening: nominal harus <b>persis sama</b> (termasuk kode unik). Konfirmasi hanya bila dana sudah masuk. Permintaan kedaluwarsa setelah 24 jam (masih bisa dikonfirmasi dari Riwayat bila dana masuk terlambat).</p>
+  const body = `<p class="mut" style="margin:-6px 0 14px;font-size:13px">Cek mutasi QRIS/rekening: nominal harus <b>persis sama</b> (termasuk biaya admin). Konfirmasi hanya bila dana sudah masuk. Permintaan kedaluwarsa setelah 24 jam (masih bisa dikonfirmasi dari Riwayat bila dana masuk terlambat).</p>
 ${pg.items.length ? `<div class="pay-list">${cards}</div>` : '<div class="tablewrap"><div class="empty">Tidak ada pembayaran yang menunggu konfirmasi. 🎉</div></div>'}
 ${pagerHtml(pg.page, pg.pages, pg.total, (n) => `/dashboard/subscriptions?page=${n}`)}`;
   return shell('pending', pg.counts.pending, body);

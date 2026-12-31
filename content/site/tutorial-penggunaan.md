@@ -191,7 +191,7 @@ Penjualan ini memakai **Poin Sirko** sebagai modal. 1 Poin sama dengan Rp1.
 
 1. Buka **Lainnya → Poin Sirko**.
 2. Pilih jumlah, lalu ketuk **Lanjut bayar dengan QRIS**.
-3. Bayar **persis** sesuai total yang tampil, termasuk kode uniknya. Poin masuk otomatis setelah pembayaran diterima.
+3. Bayar **persis** sesuai total yang tampil, termasuk biaya adminnya. Poin masuk otomatis setelah pembayaran diterima.
 
 **Atur untung:** buka **Produk → PPOB**, isi untung per transaksi, lalu ketuk **Simpan harga**.
 
@@ -223,7 +223,7 @@ Status dan nomor token ada di **Riwayat PPOB**. Penjualan ini selalu butuh inter
 1. Masuk sebagai pemilik, lalu buka **Lainnya → Paket Juragan**.
 2. Pilih **Bulanan** atau **Tahunan**, lalu ketuk **Langganan**.
 3. Scan QRIS yang tampil dengan aplikasi bank atau e-wallet. Bila Sirko dibuka di HP yang sama, ketuk **Unduh QR**, lalu pilih gambar itu dari galeri di aplikasi pembayaran.
-4. Bayar **persis** sesuai total yang tampil, termasuk kode uniknya.
+4. Bayar **persis** sesuai total yang tampil, termasuk biaya adminnya.
 5. Tunggu sebentar. Paket aktif otomatis setelah pembayaran diterima.
 
 **Halaman pembayaran tertutup?** Buka **Lainnya → Tagihan Sirko** untuk melanjutkan dengan QRIS yang sama. Untuk memperpanjang, buka lagi **Paket Juragan** dan ketuk **Perpanjang**.

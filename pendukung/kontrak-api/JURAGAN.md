@@ -19,7 +19,7 @@
 | Paket di sesi/`/me` + tenggang offline 3 hari (J8) | ✅ `plan.service.ts` + test | ✅ |
 | Login `businessId`, switch-business, daftar toko | ✅ + test | ✅ brankas token per toko |
 | Tambah toko cabang (maks 3, `PLAN_REQUIRED`/`PLAN_LIMIT`) | ✅ + test | ✅ |
-| Checkout QRIS + kode unik, poll status, konfirmasi admin | ✅ + test (dashboard Langganan) | ✅ |
+| Checkout QRIS + biaya admin, poll status, konfirmasi admin | ✅ + test (dashboard Langganan) | ✅ |
 | Unggah bukti bayar (opsional) | ✅ endpoint, **belum ada test** | — (tidak dipakai, sesuai kontrak) |
 | Laporan gabungan · salin produk + tautan · kirim stok | ✅ + test | ✅ |
 | Katalog toko lain `GET /juragan/products` | ✅ + test | **belum dipakai** (pilih produk tujuan manual saat kirim stok belum ada) |
@@ -190,7 +190,7 @@ CREATE TABLE IF NOT EXISTS subscription_payments (
 );
 CREATE INDEX IF NOT EXISTS idx_sub_payments_status
   ON subscription_payments (status, created_at);
--- Kode unik tak boleh dipakai dua permintaan pending dengan nominal sama.
+-- Biaya admin tak boleh dipakai dua permintaan pending dengan nominal sama.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_sub_payments_pending_amount
   ON subscription_payments (amount) WHERE status = 'pending';
 
@@ -286,7 +286,7 @@ tetap 409, pesan: "Masuk lalu tambah toko (Paket Juragan)".
   + `plan` terbaru bila `confirmed` (aplikasi mem-poll setelah bayar).
 
 **Dashboard admin:**
-- Antrian pembayaran pending (nominal, kode unik, akun, toko, bukti) →
+- Antrian pembayaran pending (nominal, biaya admin, akun, toko, bukti) →
   **Konfirmasi** (satu transaksi: status `confirmed` + insert `subscriptions`
   sesuai aturan perpanjangan §3.1) atau **Tolak** (wajib catatan).
 - Halaman akun: riwayat langganan, perpanjang/potong manual (tercatat siapa).
@@ -400,7 +400,7 @@ Kompatibilitas mundur yang **wajib dijaga** backend:
 - Refresh token toko A setelah switch ke B tetap menghasilkan token toko A.
 - `POST /v1/businesses`: warung → `PLAN_REQUIRED`; juragan toko ke-4 →
   `PLAN_LIMIT`; juragan toko ke-2/3 → tercipta, token langsung bisa push.
-- Checkout → pending dengan `amount = harga + kode unik`; dua pending aktif
+- Checkout → pending dengan `amount = harga + biaya admin`; dua pending aktif
   tak pernah bernominal sama; konfirmasi admin → `subscriptions` tercipta,
   `plan` jadi juragan; perpanjang sebelum habis menyambung dari `ends_at`;
   tolak → paket tetap.

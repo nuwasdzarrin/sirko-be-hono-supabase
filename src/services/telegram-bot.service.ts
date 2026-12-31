@@ -339,7 +339,7 @@ export async function sendTopupQueue(chatId: number): Promise<void> {
   await tgSend(chatId, `💰 <b>${rows.length} top-up menunggu</b> — cocokkan nominal persis dengan mutasi rekening/QRIS:`);
   for (const t of rows) {
     const amt = Number(t.transfer_amount);
-    await tgSend(chatId, `<b>${tgEsc(rupiah(amt))}</b> (kode unik ${tgEsc(t.unique_code)})\nToko: ${tgEsc(t.business_name ?? '—')} · diminta ${ago(Number(t.created_at))} lalu`, {
+    await tgSend(chatId, `<b>${tgEsc(rupiah(amt))}</b> (termasuk biaya admin ${tgEsc(rupiah(Number(t.unique_code)))})\nToko: ${tgEsc(t.business_name ?? '—')} · diminta ${ago(Number(t.created_at))} lalu`, {
       reply_markup: {
         inline_keyboard: [
           [{ text: `📋 Salin nominal ${amt}`, copy_text: { text: String(amt) } }],

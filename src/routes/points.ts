@@ -12,7 +12,7 @@ import * as points from '../services/points.service.js';
  *  - GET  /ledger?cursor=&limit= riwayat mutasi (keyset)
  *  - GET  /topups                riwayat top-up
  *  - GET  /topups/:id            detail + instruksi transfer bila masih menunggu (polling)
- *  - POST /topups {amount}       ajukan top-up → kode unik & instruksi transfer (owner/admin)
+ *  - POST /topups {amount}       ajukan top-up → biaya admin & instruksi transfer (owner/admin)
  *  - POST /topups/:id/cancel     batalkan top-up yang masih menunggu
  * Tak ada endpoint transfer/penarikan (desain §3).
  */
