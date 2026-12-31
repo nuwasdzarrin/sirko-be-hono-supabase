@@ -9,6 +9,7 @@ import { rp } from '../pos/calc';
 import { ApiError } from '../lib/api';
 import { Icon } from '../ui/icon';
 import { QrisPay } from '../ui/qris-pay';
+import { Modal } from './ui';
 
 /**
  * Tagihan Sirko (pemilik): pembayaran akun ke Sirko — top-up Poin & Paket Juragan. Tagihan yang
@@ -32,6 +33,47 @@ export function StatusBadge(props: { status: BillStatus }) {
 }
 
 const sub = (b: Bill) => [b.kind === 'topup' ? b.storeName ?? 'Poin Sirko' : 'Langganan akun', fmtWhen(b.createdAt)].join(' · ');
+
+/** Unduhan biasa dari server (Content-Disposition: attachment) → jalan juga di HP & aplikasi terpasang. */
+function InvoiceLink(props: { b: Bill; class: string }) {
+  return (
+    <Show when={props.b.invoicePath}>
+      {(path) => <a class={props.class} href={path()} download=""><Icon name="download" size={18} />Unduh invoice (PDF)</a>}
+    </Show>
+  );
+}
+
+function BillDetail(props: { b: Bill; onClose: () => void }) {
+  const b = () => props.b;
+  const rows = (): Array<[string, string]> => [
+    ['Nomor invoice', b().invoiceNumber],
+    ['Dibuat', fmtWhen(b().createdAt)],
+    ...(b().paidAt ? ([['Dibayar', fmtWhen(b().paidAt!)]] as Array<[string, string]>) : []),
+    ...(b().storeName ? ([['Toko', b().storeName!]] as Array<[string, string]>) : []),
+    ['Metode', b().autoConfirm ? 'QRIS' : 'QRIS / transfer bank'],
+  ];
+  return (
+    <Modal title="Detail tagihan" onClose={props.onClose}>
+      <div class="bill-detail">
+        <div class="bill-detail-top">
+          <StatusBadge status={b().status} />
+          <b class="bill-detail-total">{rp(b().total)}</b>
+          <span>{b().title}</span>
+        </div>
+        <Show when={b().note && b().status === 'rejected'}><div class="alert err small">{b().note}</div></Show>
+        <dl><For each={rows()}>{([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>}</For></dl>
+        <dl>
+          <div><dt>{b().kind === 'topup' ? 'Nominal top-up' : 'Harga paket'}</dt><dd>{rp(b().amount)}</dd></div>
+          <Show when={b().uniqueCode}><div><dt>Kode unik</dt><dd>{rp(b().uniqueCode)}</dd></div></Show>
+          <div class="bill-sum"><dt>Total</dt><dd>{rp(b().total)}</dd></div>
+        </dl>
+        <Show when={b().status === 'paid' && b().kind === 'topup'}><p class="small mut">Kode unik ikut masuk menjadi Poin.</p></Show>
+        <InvoiceLink b={b()} class="btn primary block" />
+        <Show when={!b().invoicePath}><p class="small mut">Tagihan ini tidak dibayar, jadi tidak ada invoice untuk diunduh.</p></Show>
+      </div>
+    </Modal>
+  );
+}
 
 function PendingBill(props: { b: Bill }) {
   const [err, setErr] = createSignal('');
@@ -78,6 +120,7 @@ function PendingBill(props: { b: Bill }) {
       <p class="small mut">Status dicek otomatis. Tagihan ini tetap tersimpan di sini sampai lunas atau kedaluwarsa.</p>
       <div class="row-btns">
         <button class="btn sm" disabled={busy()} onClick={() => void refreshBills()}>Cek status</button>
+        <InvoiceLink b={props.b} class="btn sm" />
         <Show when={props.b.kind === 'topup'}>
           <button class="btn sm bad" disabled={busy()} onClick={() => void cancel()}>Batalkan</button>
         </Show>
@@ -90,6 +133,8 @@ function PendingBill(props: { b: Bill }) {
 }
 
 export function TagihanPage() {
+  const [openId, setOpenId] = createSignal<string | null>(null);
+  const opened = () => (bills() ?? []).find((b) => b.id === openId());
   onMount(() => {
     void refreshBills().then(() => {
       const id = location.hash.replace(/^#tagihan-/, '');
@@ -121,7 +166,7 @@ export function TagihanPage() {
             }
           >
             {(b) => (
-              <div class="m-row">
+              <button type="button" class="m-row" onClick={() => setOpenId(b.id)}>
                 <Icon name={b.kind === 'juragan' ? 'workspacePremium' : 'bolt'} class="lead" />
                 <span class="m-row-text">
                   <span class="m-row-title">{b.title}</span>
@@ -135,10 +180,12 @@ export function TagihanPage() {
                   <b>{rp(b.total)}</b>
                   <StatusBadge status={b.status} />
                 </span>
-              </div>
+                <Icon name="chevronRight" class="go" />
+              </button>
             )}
           </For>
         </div>
+        <Show when={opened()}>{(b) => <BillDetail b={b()} onClose={() => setOpenId(null)} />}</Show>
       </Show>
     </div>
   );

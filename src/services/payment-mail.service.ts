@@ -1,5 +1,6 @@
 import { env } from '../config/env.js';
 import { sql } from '../db/client.js';
+import { invoiceUrl } from './invoice.service.js';
 import { htmlEsc, sendMail, type MailMessage } from '../lib/mail.js';
 
 /**
@@ -24,6 +25,8 @@ interface Content {
   rows: Array<[label: string, value: string]>;
   list?: { title: string; items: string[] };
   button: { label: string; path: string };
+  /** URL unduh invoice PDF. */
+  invoice: string;
   closing: string;
 }
 
@@ -48,6 +51,7 @@ function render(c: Content): Omit<MailMessage, 'to'> {
       c.rows.map(([k, v]) => `${k}: ${v}`).join('\n'),
       ...(c.list ? [`${c.list.title}\n${c.list.items.map((x) => `- ${x}`).join('\n')}`] : []),
       `${c.button.label}: ${url}`,
+      `Unduh invoice (PDF): ${c.invoice}`,
       c.closing,
       '— Sirko',
     ].join('\n\n'),
@@ -62,6 +66,7 @@ function render(c: Content): Omit<MailMessage, 'to'> {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f9fd;border-radius:10px"><tr><td style="padding:4px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="${font}">${rows}</table></td></tr></table>
 ${list}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0"><tr><td style="background:#0b7a5b;border-radius:10px"><a href="${htmlEsc(url)}" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none">${htmlEsc(c.button.label)}</a></td></tr></table>
+<p style="margin:0 0 16px;padding:14px 16px;border:1px solid #e2e6ef;border-radius:10px;font-size:14px;line-height:21px;color:#3c435c">Ingin menyimpan tagihannya? <a href="${htmlEsc(c.invoice)}" style="color:#0b7a5b;font-weight:600;text-decoration:underline">Klik di sini untuk mengunduh invoice (PDF)</a></p>
 <p style="margin:0;font-size:13px;line-height:20px;color:#5f6784">${htmlEsc(c.closing)}</p>
 </td></tr></table>
 <p style="margin:14px 0 0;${font};font-size:12px;color:#7a819a">Email otomatis dari Sirko, aplikasi kasir warung.</p>
@@ -70,7 +75,7 @@ ${list}
 }
 
 const hello = (name: string | null) => (name?.trim() ? `Halo ${name.trim()},` : 'Halo,');
-const HELP = 'Simpan email ini sebagai bukti pembayaran. Ada yang tidak sesuai? Hubungi kami lewat menu Bantuan di Sirko.';
+const HELP = 'Ada yang tidak sesuai? Hubungi kami lewat menu Bantuan di Sirko.';
 
 export interface PlanPaidData {
   name: string | null;
@@ -81,6 +86,7 @@ export interface PlanPaidData {
   maxStores: number;
   /** true = disambung dari langganan yang masih aktif. */
   renewal: boolean;
+  invoice: string;
 }
 
 export function planPaidEmail(d: PlanPaidData): Omit<MailMessage, 'to'> {
@@ -109,6 +115,7 @@ export function planPaidEmail(d: PlanPaidData): Omit<MailMessage, 'to'> {
       ],
     },
     button: { label: 'Buka Sirko', path: '/app' },
+    invoice: d.invoice,
     closing: HELP,
   });
 }
@@ -119,6 +126,7 @@ export interface TopupPaidData {
   points: number;
   balance: number;
   paidAt: number;
+  invoice: string;
 }
 
 export function topupPaidEmail(d: TopupPaidData): Omit<MailMessage, 'to'> {
@@ -136,6 +144,7 @@ export function topupPaidEmail(d: TopupPaidData): Omit<MailMessage, 'to'> {
       ['Waktu diterima', when(d.paidAt)],
     ],
     button: { label: 'Lihat tagihan', path: '/app/tagihan' },
+    invoice: d.invoice,
     closing: `Poin dipakai untuk menjual pulsa, paket data, dan token listrik dari kasir. ${HELP}`,
   });
 }
@@ -152,11 +161,11 @@ async function sendToOwner(accountId: string, what: string, build: (name: string
   }
 }
 
-export const mailPlanPaid = (accountId: string, paymentId: string, d: Omit<PlanPaidData, 'name' | 'maxStores'>) =>
+export const mailPlanPaid = (accountId: string, paymentId: string, d: Omit<PlanPaidData, 'name' | 'maxStores' | 'invoice'>) =>
   sendToOwner(accountId, `langganan ${paymentId}`, async (name) => {
     const [p] = await sql<{ max_stores: number }[]>`SELECT max_stores FROM plan_prices WHERE plan = 'juragan' AND period = ${d.period}`;
-    return planPaidEmail({ ...d, name, maxStores: p?.max_stores ?? 3 });
+    return planPaidEmail({ ...d, name, maxStores: p?.max_stores ?? 3, invoice: invoiceUrl('juragan', paymentId) });
   });
 
-export const mailTopupPaid = (accountId: string, topupId: string, d: Omit<TopupPaidData, 'name'>) =>
-  sendToOwner(accountId, `top-up ${topupId}`, (name) => topupPaidEmail({ ...d, name }));
+export const mailTopupPaid = (accountId: string, topupId: string, d: Omit<TopupPaidData, 'name' | 'invoice'>) =>
+  sendToOwner(accountId, `top-up ${topupId}`, (name) => topupPaidEmail({ ...d, name, invoice: invoiceUrl('topup', topupId) }));

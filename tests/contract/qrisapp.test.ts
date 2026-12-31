@@ -290,8 +290,32 @@ suite('Pembayaran QRISApp — top-up Poin & langganan Juragan', () => {
     expect(mailsLike('Paket Juragan')[1]!.subject).toBe(`Paket Juragan diperpanjang sampai ${until}`);
   });
 
+  it('invoice PDF: tautan di email & Tagihan mengunduh tanpa login; tanda tangan salah / tagihan batal → 404', async () => {
+    const items = (await req('GET', '/v1/billing', token)).json.data.items as any[];
+    for (const kind of ['topup', 'juragan']) {
+      const b = items.find((x) => x.kind === kind && x.status === 'paid');
+      const res = await app.request(b.invoicePath);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('application/pdf');
+      expect(res.headers.get('content-disposition')).toBe(`attachment; filename="Invoice-Sirko-${b.invoiceNumber}.pdf"`);
+      expect(Buffer.from(await res.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
+      expect(mails.some((m) => m.html.includes(b.invoicePath) && m.text.includes(b.invoicePath))).toBe(true);
+      expect((await app.request(b.invoicePath.slice(0, -3) + 'xxx')).status).toBe(404);
+      // Tanda tangan milik satu tagihan tak berlaku untuk tagihan lain.
+      const other = items.find((x) => x.kind === kind && x.id !== b.id)!;
+      expect((await app.request(b.invoicePath.replace(b.id, other.id))).status).toBe(404);
+    }
+    const t = (await req('POST', '/v1/points/topups', token, { amount: 20_000 })).json.data.topup;
+    const live = ((await req('GET', '/v1/billing', token)).json.data.items as any[]).find((x) => x.id === t.id);
+    expect((await app.request(live.invoicePath)).status).toBe(200);
+    await req('POST', `/v1/points/topups/${t.id}/cancel`, token);
+    const off = ((await req('GET', '/v1/billing', token)).json.data.items as any[]).find((x) => x.id === t.id);
+    expect(off).toMatchObject({ status: 'cancelled', invoicePath: null });
+    expect((await app.request(live.invoicePath)).status).toBe(404);
+  });
+
   it('isi email: nama & toko di-escape', () => {
-    const m = topupPaidEmail({ name: '<b>Budi</b>', storeName: 'A & "B"', points: 50_101, balance: 60_000, paidAt: Date.now() });
+    const m = topupPaidEmail({ name: '<b>Budi</b>', storeName: 'A & "B"', points: 50_101, balance: 60_000, paidAt: Date.now(), invoice: 'https://x.test/i' });
     expect(m.html).not.toContain('<b>Budi</b>');
     expect(m.html).toContain('A &#38; &#34;B&#34;');
   });
