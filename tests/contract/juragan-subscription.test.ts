@@ -46,7 +46,7 @@ suite('Juragan — langganan', () => {
     expect((await req('GET', '/v1/plans')).status).toBe(401);
   });
 
-  it('[2] checkout → pending (harga + kode unik); konfirmasi admin → confirmed + plan juragan ≈ +1 bulan', async () => {
+  it('[2] checkout → pending (harga + biaya admin); konfirmasi admin → confirmed + plan juragan ≈ +1 bulan', async () => {
     const a = await register();
     const co = await req('POST', '/v1/plan/checkout', { period: 'monthly' }, a.token);
     expect(co.status).toBe(201);

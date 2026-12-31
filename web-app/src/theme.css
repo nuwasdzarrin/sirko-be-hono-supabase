@@ -788,6 +788,17 @@
 .bill-status.bad { background: #ffdad6; color: #93000a; }
 .bill-list .m-row { align-items: center; gap: 12px; }
 .bill-list .m-row > .lead { color: var(--m-on-surface-variant, #44474e); flex: 0 0 auto; }
+.bill-list .m-row { cursor: pointer; }
+.bill-list .m-row > .go { flex: 0 0 auto; color: var(--m-outline); }
+.bill-detail { display: grid; gap: 16px; }
+.bill-detail-top { display: grid; justify-items: center; gap: 6px; text-align: center; color: var(--m-on-surface-variant); }
+.bill-detail-total { font: 700 28px/36px Roboto, sans-serif; color: var(--m-on-surface); }
+.bill-detail dl { margin: 0; border-top: 1px solid var(--m-outline-variant); }
+.bill-detail dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; font: 400 14px/20px Roboto, sans-serif; }
+.bill-detail dt { flex: none; color: var(--m-on-surface-variant); }
+.bill-detail dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-weight: 500; }
+.bill-detail dl .bill-sum { border-top: 1px solid var(--m-outline-variant); font-size: 16px; }
+.bill-detail .bill-sum dd { font-weight: 700; }
 .bill-list .m-row-end { display: grid; justify-items: end; gap: 4px; }
 
 /* ── Kemudahan pakai: alat berlabel, chip geser, bayar, selesai, logo struk ─ */

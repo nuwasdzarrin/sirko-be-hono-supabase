@@ -323,7 +323,7 @@ suite('Admin dashboard — akun, password, profil, pengguna, bot Telegram', () =
       await send({ update_id: 32, callback_query: { id: 'cb4', from: { id: CHAT }, data: `tu:y:${topupId}`, message: { message_id: 202, chat: { id: CHAT, type: 'private' } } } });
       const after = Number((await sql`SELECT balance FROM point_accounts WHERE account_id = ${acc}`)[0]!.balance);
       const t = (await points.getTopup(topupId))!;
-      expect(after - before).toBe(t.transferAmount);
+      expect(after - before).toBe(t.amount);
       expect(t.confirmedBy).toBe(`${EMAIL} (Telegram)`);
     });
 

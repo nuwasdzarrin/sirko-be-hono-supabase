@@ -165,7 +165,7 @@ POST /v1/points/topups/:id/cancel       → batalkan top-up yang masih menunggu
 ```
 - Mutasi: `{ id, type: topup|purchase|refund|adjustment, amount (±), balanceAfter, businessId, businessName, note, createdAt }`.
 - `instructions`: `{ transferAmount, bankName, accountNo, accountName, qrisImageUrl, note, expiresAt }` — pengguna
-  transfer **tepat** `transferAmount` (nominal + 3 digit kode unik); Poin yang masuk = `transferAmount`.
+  transfer **tepat** `transferAmount` (nominal + biaya admin `uniqueCode`); Poin yang masuk = `amount` (biaya admin tidak menjadi Poin).
 - Status top-up: `pending` → `paid` (dikonfirmasi admin) / `rejected` / `expired` (lewat batas) / `cancelled`.
 - Error: `OWNER_ACCOUNT_MISSING` (409, toko tanpa akun pemilik cloud), `VALIDATION` (nominal di luar batas),
   `CONFLICT` (masih ada top-up menunggu melebihi batas), `FORBIDDEN` (bukan owner/admin).

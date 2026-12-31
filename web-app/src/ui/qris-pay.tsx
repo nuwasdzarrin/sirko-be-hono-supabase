@@ -116,7 +116,7 @@ async function renderDownload(p: QrisPayProps): Promise<Blob> {
   row('Total bayar', rp(p.total), true);
   ctx.fillStyle = '#5f6368';
   ctx.font = font(400, 26);
-  ctx.fillText(`Termasuk kode unik ${p.uniqueCode}. Nominal sudah terisi otomatis saat di-scan.`, PAD, y);
+  ctx.fillText(`Termasuk biaya admin ${rp(p.uniqueCode)}. Nominal sudah terisi otomatis saat di-scan.`, PAD, y);
   y += 44;
   ctx.fillText(`Bayar sebelum ${fmtWhen(p.expiresAt)}.`, PAD, y);
   y += 56;
@@ -192,7 +192,7 @@ export function QrisPay(props: QrisPayProps) {
           <b>{props.product}</b>
           <div class="small mut" style={{ 'margin-top': '8px' }}>Total bayar</div>
           <b class="big-amt">{rp(props.total)}</b>
-          <div class="small mut">termasuk kode unik {props.uniqueCode} · bayar sebelum {fmtWhen(props.expiresAt)}</div>
+          <div class="small mut">termasuk biaya admin {rp(props.uniqueCode)} · bayar sebelum {fmtWhen(props.expiresAt)}</div>
           <div class="row-btns" style={{ 'margin-top': '12px' }}>
             <button type="button" class="btn primary sm" disabled={busy()} onClick={() => void download()}>
               <Icon name="download" size={18} />{busy() ? 'Menyiapkan…' : 'Unduh QR'}

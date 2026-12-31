@@ -325,7 +325,7 @@ export function LanggananPage() {
                 when={c().autoConfirm && c().qrString}
                 fallback={
                   <>
-                    <p>Bayar tepat <b class="big-amt">{rp(c().amount)}</b> (termasuk kode unik {c().uniqueCode}) sebelum {fmtWhen(c().expiresAt)}.</p>
+                    <p>Bayar tepat <b class="big-amt">{rp(c().amount)}</b> (termasuk biaya admin {rp(c().uniqueCode)}) sebelum {fmtWhen(c().expiresAt)}.</p>
                     <Show when={c().qrisUrl ?? catalog()?.payment.qrisUrl}><img class="qris" src={(c().qrisUrl ?? catalog()?.payment.qrisUrl)!} alt="QRIS pembayaran Paket Juragan" /></Show>
                     <Show when={catalog()?.payment.accountNo}><p class="small">{catalog()!.payment.bankName} <b>{catalog()!.payment.accountNo}</b> a.n. {catalog()!.payment.accountName}</p></Show>
                   </>

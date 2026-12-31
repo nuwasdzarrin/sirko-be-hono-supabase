@@ -273,14 +273,14 @@ Body: `{ "amount": 100000 }` (integer rupiah, dalam `[minTopup, maxTopup]`).
     "instructions": {
       "transferAmount": 100241, "bankName": "BCA", "accountNo": "8730123456",
       "accountName": "PT Sirko Digital", "qrisImageUrl": "https://…/qris.png",
-      "note": "Transfer TEPAT sesuai nominal (termasuk 3 digit kode unik) agar cepat dikonfirmasi.",
+      "note": "Transfer TEPAT sesuai nominal (termasuk biaya admin) agar cepat dikonfirmasi.",
       "expiresAt": 1794000026608
     }
   }
 }
 ```
-- Tampilkan **`transferAmount` besar-besar** + tombol salin. Poin yang masuk = `transferAmount`
-  (kode unik ikut jadi Poin).
+- Tampilkan **`transferAmount` besar-besar** + tombol salin. Poin yang masuk = `amount`
+  (`uniqueCode` = biaya admin, tidak menjadi Poin).
 - `qrisImageUrl` boleh `null` (hanya transfer bank). Bila ada, tampilkan gambar QRIS statis
   (pengguna mengetik nominal `transferAmount` sendiri di aplikasi bank/e-wallet).
 - Error: 422 `VALIDATION` (nominal di luar batas; `details: { min, max }`), 403 `FORBIDDEN`

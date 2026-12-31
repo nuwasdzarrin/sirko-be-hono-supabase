@@ -49,6 +49,8 @@ suite('Juragan — dashboard admin langganan', () => {
 
   beforeAll(async () => {
     await runMigrations(sql);
+    // Sisa pending dari suite/run lain mendorong akun uji keluar dari halaman 1 antrian (20 baris).
+    await sql`UPDATE subscription_payments SET status = 'expired' WHERE status = 'pending'`;
     const body = new URLSearchParams({ user: process.env.DASHBOARD_USER!, password: process.env.DASHBOARD_PASSWORD! }).toString();
     const res = await app.request('/dashboard/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
     cookie = (res.headers.get('set-cookie') ?? '').split(';')[0]!;

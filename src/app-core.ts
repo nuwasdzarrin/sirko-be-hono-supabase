@@ -16,6 +16,7 @@ import { pointsRoutes } from './routes/points.js';
 import { ppobRoutes, webhookRoutes } from './routes/ppob.js';
 import { juraganRoutes } from './routes/juragan.js';
 import { billingRoutes } from './routes/billing.js';
+import { invoiceRoutes } from './routes/invoices.js';
 import { siteRoutes } from './routes/site.js';
 import { webAppRoutes } from './routes/web-app.js';
 
@@ -42,6 +43,7 @@ export function createApp() {
   v1.route('/feedback', feedbackRoutes);
   v1.route('/points', pointsRoutes);
   v1.route('/billing', billingRoutes);
+  v1.route('/invoices', invoiceRoutes);
   v1.route('/ppob', ppobRoutes);
   v1.route('/webhooks', webhookRoutes);
   v1.route('/', juraganRoutes); // /v1/businesses, /v1/plans, /v1/plan/*, /v1/juragan/*
