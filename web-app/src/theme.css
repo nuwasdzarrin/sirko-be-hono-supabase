@@ -1054,3 +1054,27 @@ input, select, textarea { scroll-margin: 96px 0 120px; }
 .install-steps { margin: 0; padding-left: 22px; display: grid; gap: 14px; font-size: 16px; line-height: 24px; }
 .install-steps .ic { vertical-align: middle; color: var(--m-primary); }
 button.m-tile { width: 100%; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+
+/* ── Impor barang (src/import/dialog.tsx) ── */
+.imp-drop {
+  display: grid; justify-items: center; gap: 4px; width: 100%; padding: 28px 16px; margin-bottom: 12px; cursor: pointer;
+  border: 2px dashed var(--m-outline-variant); border-radius: 12px; background: transparent; color: var(--m-on-surface); font: inherit;
+}
+.imp-drop:hover, .imp-drop.over { border-color: var(--m-primary); background: var(--m-container-low); }
+.imp-drop .ic { color: var(--m-primary); }
+.imp-file { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.imp-file > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-map { margin-bottom: 12px; }
+.imp-map > summary { cursor: pointer; padding: 8px 0; font-weight: 500; color: var(--m-primary); }
+.imp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.imp-list { list-style: none; margin: 0 0 12px; padding: 0; max-height: 42vh; overflow: auto; border: 1px solid var(--m-outline-variant); border-radius: 12px; }
+.imp-list > li { display: flex; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--m-outline-variant); }
+.imp-list > li:last-child { border-bottom: 0; }
+.imp-line { flex: none; min-width: 28px; text-align: right; font-size: 12px; line-height: 22px; color: var(--m-on-surface-variant); }
+.imp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.imp-main > b, .imp-num > b { font-weight: 500; }
+.imp-num { flex: none; display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+.imp-warn { color: #8a5300; }
+.imp-foot { position: sticky; bottom: 0; padding: 8px 0; background: var(--m-container-low); }
+@media (--desktop) { .imp-foot { background: var(--m-container-high); } }
+.modal .imp-list ~ .alert { margin: 0 0 8px; }

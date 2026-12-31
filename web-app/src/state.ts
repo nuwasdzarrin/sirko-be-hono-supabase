@@ -224,32 +224,58 @@ export async function refreshPending(): Promise<void> {
   setSync({ dirty: p.dirty, rejected: p.rejected, lastAt: (await d.meta<number>('lastPullAt')) ?? 0 });
 }
 
+/** Diminta saat sinkron lain masih jalan → diulang sesudahnya bila ada yang tertinggal (perubahan bisa ditulis setelah tahap kirim). */
+let again: { full: boolean } | null = null;
+
 export function syncNow(opts: { full?: boolean } = {}): Promise<void> {
-  const d = db();
-  if (!d || !online()) return refreshPending();
-  inflight ??= (async () => {
-    if (!sync.lastAt) await refreshPending(); // kapan terakhir sinkron → banner "Mengambil data" hanya untuk yang benar-benar pertama
-    setSync({ running: true, error: '' });
-    try {
-      await syncOnce(d, (m, p, b) => authed(m, p, b));
-      if (opts.full) {
-        const s = await refreshMe().catch(() => null);
-        if (s) setSession(s);
-      }
-      setSync('needsLogin', false);
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'NEEDS_LOGIN') {
-        setSync('needsLogin', true);
-        setSession(await loadSession());
-      } else if (!(e instanceof NetworkError)) setSync('error', (e as Error).message);
-    } finally {
-      setSync('running', false);
-      await refreshPending();
+  if (!db() || !online()) return refreshPending();
+  if (inflight) {
+    again = { full: !!opts.full || !!again?.full };
+    return inflight;
+  }
+  inflight = (async () => {
+    let full = !!opts.full;
+    for (;;) {
+      again = null;
+      const d = db();
+      if (!d) return;
+      const ok = await runSync(d, full);
+      const next = again as { full: boolean } | null;
+      if (!ok || !next || !online()) return;
+      // Permintaan ganda tanpa perubahan baru tidak perlu diulang; toko yang baru diganti perlu.
+      const missedFull = next.full && !full;
+      if (sync.dirty === 0 && !missedFull && db() === d) return;
+      full = missedFull || db() !== d;
     }
   })().finally(() => {
     inflight = null;
   });
   return inflight;
+}
+
+/** Satu putaran sinkron; false = gagal (jangan langsung diulang, tunggu jadwal). */
+async function runSync(d: NonNullable<ReturnType<typeof db>>, full: boolean): Promise<boolean> {
+  let ok = false;
+  if (!sync.lastAt) await refreshPending(); // kapan terakhir sinkron → banner "Mengambil data" hanya untuk yang benar-benar pertama
+  setSync({ running: true, error: '' });
+  try {
+    await syncOnce(d, (m, p, b) => authed(m, p, b));
+    if (full) {
+      const s = await refreshMe().catch(() => null);
+      if (s) setSession(s);
+    }
+    setSync('needsLogin', false);
+    ok = true;
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'NEEDS_LOGIN') {
+      setSync('needsLogin', true);
+      setSession(await loadSession());
+    } else if (!(e instanceof NetworkError)) setSync('error', (e as Error).message);
+  } finally {
+    setSync('running', false);
+    await refreshPending();
+  }
+  return ok;
 }
 
 let timer: ReturnType<typeof setInterval> | undefined;
