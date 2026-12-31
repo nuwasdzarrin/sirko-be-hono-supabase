@@ -1,5 +1,6 @@
 import { sql } from '../db/client.js';
 import { nowMs } from '../lib/time.js';
+import { normalizeWa } from './account.service.js';
 import { effective } from './plan.service.js';
 
 /**
@@ -21,8 +22,15 @@ export interface UserRow {
   pendingVerification: boolean;
   isAdmin: boolean;
   juragan: boolean;
+  /** Akhir masa Juragan, termasuk perpanjangan yang sudah dibayar. */
+  juraganUntil: number | null;
+  /** Nomor WA siap pakai (628…): nomor akun, kalau kosong nomor toko miliknya. */
+  wa: string | null;
+  /** Transaksi lunas ke Sirko: top-up Poin + pembayaran Juragan. */
+  paidCount: number;
+  paidTotal: number;
   balance: number;
-  stores: Array<{ id: string; name: string; role: string }>;
+  stores: Array<{ id: string; name: string; role: string; phone?: string | null }>;
   createdAt: number;
   lastActiveAt: number | null;
 }
@@ -36,11 +44,23 @@ const mapRow = (r: Row): UserRow => ({
   pendingVerification: Boolean(r.pending_verification),
   isAdmin: Boolean(r.is_admin),
   juragan: Boolean(r.juragan),
+  juraganUntil: r.juragan_until == null ? null : Number(r.juragan_until),
+  wa:
+    [r.phone as string | null, ...((r.stores as UserRow['stores']) ?? []).filter((s) => s.role === 'owner').map((s) => s.phone)]
+      .map((p) => (p ? normalizeWa(p) : null))
+      .find(Boolean) ?? null,
+  paidCount: Number(r.paid_count ?? 0),
+  paidTotal: Number(r.paid_total ?? 0),
   balance: Number(r.balance ?? 0),
   stores: (r.stores as UserRow['stores']) ?? [],
   createdAt: Number(r.created_at),
   lastActiveAt: r.last_active == null ? null : Number(r.last_active),
 });
+
+const paidJoin = sql`LEFT JOIN LATERAL (
+    SELECT count(*)::int AS n, coalesce(sum(x.total), 0)::bigint AS total FROM (
+      SELECT transfer_amount AS total FROM point_topups WHERE account_id = a.id AND status = 'paid'
+      UNION ALL SELECT amount FROM subscription_payments WHERE account_id = a.id AND status = 'confirmed') x) paid ON true`;
 
 function select(now: number) {
   return sql`
@@ -49,7 +69,9 @@ function select(now: number) {
       EXISTS (SELECT 1 FROM users u WHERE u.account_id = a.id AND u.role = 'sirko_admin') AS is_admin,
       EXISTS (SELECT 1 FROM subscriptions s WHERE s.account_id = a.id AND s.plan = 'juragan' AND s.cancelled_at IS NULL
               AND s.starts_at <= ${now} AND s.ends_at > ${now}) AS juragan,
-      (SELECT coalesce(json_agg(json_build_object('id', b.id, 'name', b.name, 'role', u.role) ORDER BY b.created_at), '[]')
+      (SELECT max(s.ends_at) FROM subscriptions s WHERE s.account_id = a.id AND s.cancelled_at IS NULL AND s.ends_at > ${now}) AS juragan_until,
+      paid.n AS paid_count, paid.total AS paid_total,
+      (SELECT coalesce(json_agg(json_build_object('id', b.id, 'name', b.name, 'role', u.role, 'phone', b.phone) ORDER BY b.created_at), '[]')
          FROM users u JOIN businesses b ON b.id = u.business_id
         WHERE u.account_id = a.id AND u.deleted_at IS NULL AND b.deleted_at IS NULL) AS stores,
       (SELECT max(rt.created_at) FROM refresh_tokens rt
@@ -79,7 +101,7 @@ export async function listUsers(opts: { page: number; limit: number; q?: string;
           : st === 'no_store'
             ? sql`AND NOT ${hasStore}`
             : sql``;
-  const where = () => sql`FROM accounts a LEFT JOIN point_accounts pa ON pa.account_id = a.id WHERE true ${search} ${status}`;
+  const where = () => sql`FROM accounts a LEFT JOIN point_accounts pa ON pa.account_id = a.id ${paidJoin} WHERE true ${search} ${status}`;
   const total = (await sql<{ c: number }[]>`SELECT count(*)::int c ${where()}`)[0]?.c ?? 0;
   const pages = Math.max(1, Math.ceil(total / opts.limit));
   const page = Math.min(Math.max(1, opts.page), pages);
@@ -116,7 +138,7 @@ export interface UserDetail {
 export async function userDetail(id: string): Promise<UserDetail | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const now = nowMs();
-  const r = await sql<Row[]>`${select(now)} FROM accounts a LEFT JOIN point_accounts pa ON pa.account_id = a.id WHERE a.id = ${id}`;
+  const r = await sql<Row[]>`${select(now)} FROM accounts a LEFT JOIN point_accounts pa ON pa.account_id = a.id ${paidJoin} WHERE a.id = ${id}`;
   if (!r[0]) return null;
   const user = mapRow(r[0]);
   const [plan, ledger, lock] = await Promise.all([
