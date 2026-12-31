@@ -21,7 +21,7 @@ import { lookupBarcode, type CatalogItem } from '../cloud/catalog';
 import { findCachedByBarcode, upsertCatalog } from '../db/catalog';
 import { online, user } from '../state';
 
-const ImportDialog = lazy(() => import('../import/dialog'));
+const ImportDialog = lazy(() => import('../import/barang'));
 
 const live = (r: Row) => r.deletedAt == null;
 const byName = (a: Row, b: Row) => String(a.name).localeCompare(String(b.name));

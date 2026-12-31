@@ -1,16 +1,18 @@
 import { isMobile } from '../lib/media';
 import { fmtDate, fmtWhen } from '../lib/format';
 import { ask } from '../ui/ask';
-import { createMemo, createSignal, For, Show } from 'solid-js';
+import { createMemo, createSignal, For, lazy, Show, Suspense } from 'solid-js';
 import { useNavigate, useParams, useSearchParams } from '@solidjs/router';
 import type { Row } from '../db/db';
 import { createLive } from '../lib/live';
 import { can, db, syncNow } from '../state';
-import { METHOD_LABEL, rp, type PaymentMethod } from '../pos/calc';
+import { METHOD_LABEL, num, rp, type PaymentMethod } from '../pos/calc';
 import { PosError } from '../pos/repo';
 import { createInstallmentPlan, deleteCustomer, installmentStatus, outstandingFor, payDebt, restoreCustomer, saveCustomer } from '../manage/repo';
 import { Empty, Modal, MoneyInput, Toast } from './ui';
 import { Icon } from '../ui/icon';
+
+const ImportDialog = lazy(() => import('../import/pelanggan'));
 
 const live = (r: Row) => r.deletedAt == null;
 const msg = (e: unknown) => (e instanceof PosError ? e.message : `Gagal: ${(e as Error).message}`);
@@ -28,6 +30,8 @@ export function PelangganPage() {
   const [search] = useSearchParams();
   // Pintasan "Kas Bon" di Beranda (HP) → ?f=hutang.
   const [filter, setFilter] = createSignal<Filter>(search.f === 'hutang' ? 'debt' : 'all');
+  const [importing, setImporting] = createSignal(search.aksi === 'impor');
+  const [menu, setMenu] = createSignal(false);
   const [toast, setToast] = createSignal('');
   const say = (m: string) => {
     setToast(m);
@@ -58,6 +62,15 @@ export function PelangganPage() {
           </Show>
           <div class="m-toolbar">
             <input class="pos-search" aria-label="Cari nama atau telepon…" placeholder="Cari nama atau telepon…" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
+            <Show when={isMobile()} fallback={<button class="pos-tool" title="Masukkan banyak pelanggan dari Excel" onClick={() => setImporting(true)}><Icon name="uploadFile" /><span>Impor</span></button>}>
+              <div class="m-menu-wrap">
+                <button class="m-icon-btn" title="Lainnya" aria-label="Lainnya" onClick={() => setMenu(!menu())}><Icon name="moreVert" /></button>
+                <Show when={menu()}>
+                  <div class="m-menu-bg" onClick={() => setMenu(false)} />
+                  <div class="m-menu" onClick={() => setMenu(false)}><button onClick={() => setImporting(true)}>Impor dari Excel</button></div>
+                </Show>
+              </div>
+            </Show>
           </div>
           <div class="m-chiprow">
             <button class={`chip ${filter() === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>Semua</button>
@@ -65,7 +78,7 @@ export function PelangganPage() {
             <Show when={can('recycleBin')}><button class={`chip ${filter() === 'deleted' ? 'on' : ''}`} onClick={() => setFilter('deleted')}>Terhapus</button></Show>
           </div>
           <div class="m-list">
-            <For each={list().slice(0, 500)} fallback={<div class="m-empty"><Icon name="people" size={48} /><b>Belum ada pelanggan</b><span class="small">Tambah pelanggan untuk mencatat kasbon</span></div>}>
+            <For each={list().slice(0, 500)} fallback={<div class="m-empty"><Icon name="people" size={48} /><b>Belum ada pelanggan</b><span class="small">Tambah pelanggan untuk mencatat kasbon</span><Show when={!customers().some(live)}><button class="btn" onClick={() => setImporting(true)}><Icon name="uploadFile" size={18} />Impor dari Excel</button></Show></div>}>
               {(c) => (
                 <button class="m-row" classList={{ sel: params.id === c.id }} onClick={() => nav(`/pelanggan/${c.id}`, { scroll: isMobile() })}>
                   <span class="m-avatar">{String(c.name ?? '?').trim().charAt(0).toUpperCase()}</span>
@@ -79,12 +92,14 @@ export function PelangganPage() {
                 </button>
               )}
             </For>
+            <Show when={list().length > 500}><p class="small mut" style={{ padding: '8px 16px' }}>Menampilkan 500 dari {num(list().length)} pelanggan. Cari nama atau nomornya untuk menemukan yang lain.</p></Show>
           </div>
           <button class="m-fab" onClick={() => nav('/pelanggan/baru')}><Icon name="personAdd" />Tambah pelanggan</button>
         </section>
       <Show when={params.id} keyed fallback={<aside class="split-detail mut empty"><Empty icon="people" title="Pilih pelanggan" hint="Hutang, cicilan & riwayat bayarnya tampil di sini." /></aside>}>
         {(id) => <CustomerDetail id={id === 'baru' ? null : id} onDone={(nid, m) => { if (m) say(m); nav(nid ? `/pelanggan/${nid}` : '/pelanggan'); void syncNow(); }} />}
       </Show>
+      <Show when={importing()}><Suspense><ImportDialog onClose={() => setImporting(false)} /></Suspense></Show>
       <Toast msg={toast()} />
     </div>
   );

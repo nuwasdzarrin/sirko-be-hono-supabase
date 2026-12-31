@@ -1,7 +1,9 @@
 import type { Row, StoreDb } from '../db/db';
 import { hashPin, uuid } from '../lib/crypto';
 import { encodePermissions, resolvePermissions, type AppRole, type Permission } from '../lib/permissions';
-import { existingFrom, nameKey, type ImportItem } from '../import/plan';
+import { nameKey } from '../import/common';
+import { knownFrom, type CustomerItem } from '../import/customers';
+import { existingFrom, type ImportItem } from '../import/plan';
 import type { PaymentMethod } from '../pos/calc';
 import { assertStock, KEY_DEFAULT_CASH_WALLET, getSetting, PosError, setSetting, type PaymentOptions } from '../pos/repo';
 
@@ -357,6 +359,28 @@ export async function saveCustomer(db: StoreDb, id: string | null, i: CustomerIn
   await db.t('customers').put(r);
   return r.id;
 }
+
+/**
+ * Impor pelanggan dari file (halaman Pelanggan → Impor). Semua masuk atau tidak sama sekali; yang sudah ada
+ * dilewati lagi di sini karena data bisa berubah (sinkron) sejak daftar diperiksa. Hutang selalu mulai dari 0.
+ */
+export async function importCustomers(db: StoreDb, items: CustomerItem[]): Promise<{ created: number; skipped: number }> {
+  return txn(db, ['customers'], async () => {
+    const now = Date.now();
+    const known = knownFrom(await db.t('customers').toArray());
+    const rows: Row[] = [];
+    for (const i of items) {
+      const name = i.name.trim();
+      if (!name || known.find(name, i.phone)) continue;
+      const r = fresh(now, { name, phone: blank(i.phone), address: blank(i.address), birthdate: i.birthdate, note: blank(i.note), debtBalance: 0 });
+      known.add(name, i.phone, r.id);
+      rows.push(r);
+    }
+    await db.t('customers').bulkPut(rows);
+    return { created: rows.length, skipped: items.length - rows.length };
+  });
+}
+
 export const deleteCustomer = (db: StoreDb, id: string) => softDelete(db, 'customers', id);
 export const restoreCustomer = (db: StoreDb, id: string) => restore(db, 'customers', id);
 
