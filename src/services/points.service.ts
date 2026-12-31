@@ -9,6 +9,7 @@ import { mailTopupPaid } from './payment-mail.service.js';
 import * as qa from '../lib/qrisapp.js';
 
 const rupiah = (v: number) => 'Rp ' + new Intl.NumberFormat('id-ID').format(v);
+const poin = (v: number) => new Intl.NumberFormat('id-ID').format(v);
 
 /**
  * Poin Sirko — saldo prabayar per AKUN PEMILIK, hanya untuk membeli PPOB.
@@ -47,7 +48,7 @@ export const DEFAULT_POINTS_CONFIG: PointsConfig = {
   accountNo: '',
   accountName: '',
   qrisImageUrl: '',
-  note: 'Transfer TEPAT sesuai nominal (termasuk 3 digit kode unik) agar cepat dikonfirmasi.',
+  note: 'Transfer TEPAT sesuai nominal (termasuk biaya admin) agar cepat dikonfirmasi.',
 };
 
 export async function getConfig(db: DbClient = sql): Promise<PointsConfig> {
@@ -361,7 +362,7 @@ function instructionsFor(t: Topup, cfg: PointsConfig): TopupInstructions {
   };
 }
 
-/** Pemilik/admin toko mengajukan top-up → kode unik & instruksi transfer. */
+/** Pemilik/admin toko mengajukan top-up → biaya admin & instruksi transfer. */
 export async function createTopup(auth: { businessId: string; userId: string; role: Role }, amount: number): Promise<TopupInstructions> {
   if (auth.role !== 'owner' && auth.role !== 'admin') throw forbidden('Hanya pemilik/admin toko yang bisa top-up Poin.');
   const accountId = await requireOwnerAccount(auth.businessId);
@@ -382,7 +383,7 @@ export async function createTopup(auth: { businessId: string; userId: string; ro
   if (qa.qrisAppEnabled()) return createTopupViaQrisApp(auth, accountId, amount, cfg);
 
   const ts = nowMs();
-  // Kode unik acak 1–999; nominal transfer harus unik di antara top-up pending.
+  // Biaya admin acak 1–999; nominal transfer harus unik di antara top-up pending.
   for (let attempt = 0; attempt < 25; attempt++) {
     const code = 1 + Math.floor(Math.random() * 999);
     try {
@@ -408,7 +409,7 @@ export async function createTopup(auth: { businessId: string; userId: string; ro
 ` +
           `Toko: <b>${tgEsc(t.businessName ?? '—')}</b>${t.ownerEmail ? ` (${tgEsc(t.ownerEmail)})` : ''}
 ` +
-          `Transfer: <b>${rupiah(t.transferAmount)}</b> (kode unik ${t.uniqueCode})
+          `Transfer: <b>${rupiah(t.transferAmount)}</b> (termasuk biaya admin ${rupiah(t.uniqueCode)})
 ` +
           `Cek mutasi rekening, lalu konfirmasi di sini atau di dashboard.`,
         buttons: [
@@ -426,10 +427,10 @@ export async function createTopup(auth: { businessId: string; userId: string; ro
       if ((e as { code?: string }).code !== '23505') throw e;
     }
   }
-  throw new AppError('CONFLICT', 'Gagal membuat kode unik, coba lagi sebentar.');
+  throw new AppError('CONFLICT', 'Gagal membuat tagihan, coba lagi sebentar.');
 }
 
-/** Top-up lewat invoice QRISApp: QR dinamis (nominal + kode unik dari QRISApp), lunas otomatis. */
+/** Top-up lewat invoice QRISApp: QR dinamis (nominal + biaya admin dari QRISApp), lunas otomatis. */
 async function createTopupViaQrisApp(
   auth: { businessId: string; userId: string },
   accountId: string,
@@ -499,7 +500,8 @@ export async function applyInvoiceToTopup(inv: qa.QrisInvoice): Promise<boolean>
       void notifyAdmin({
         text: `✅ <b>Top-up Poin lunas (QRISApp)</b>
 Toko: <b>${tgEsc(t.businessName ?? '—')}</b>${t.ownerEmail ? ` (${tgEsc(t.ownerEmail)})` : ''}
-Diterima: <b>${rupiah(t.transferAmount)}</b> — Poin sudah masuk otomatis.`,
+Diterima: <b>${rupiah(t.transferAmount)}</b> (termasuk biaya admin ${rupiah(t.uniqueCode)})
+<b>${poin(t.amount)} Poin</b> sudah masuk otomatis.`,
         linkPath: '/dashboard/points?tab=topups',
         linkLabel: 'Buka di dashboard',
       });
@@ -634,17 +636,17 @@ async function confirmTopup(
       accountId: t.accountId,
       businessId: t.businessId,
       type: 'topup',
-      amount: t.transferAmount,
+      amount: t.amount, // biaya admin TIDAK menjadi Poin
       refType: 'topup',
       refId: id,
-      note: `Top-up ${rupiah(t.transferAmount)} (kode unik ${t.uniqueCode})${t.qrisappInvoiceId ? ' via QRIS' : ''}`,
+      note: `Top-up ${rupiah(t.amount)} (biaya admin ${rupiah(t.uniqueCode)})${t.qrisappInvoiceId ? ' via QRIS' : ''}`,
       createdBy: opts.createdBy,
     });
     paid = { balance: r.balanceAfter, paidAt: ts };
-    return { ok: true, message: `Top-up dikonfirmasi: +${rupiah(t.transferAmount).replace('Rp ', '')} Poin untuk ${t.businessName ?? 'toko'} (saldo ${rupiah(r.balanceAfter).replace('Rp ', '')}).` };
+    return { ok: true, message: `Top-up dikonfirmasi: +${poin(t.amount)} Poin untuk ${t.businessName ?? 'toko'} (saldo ${poin(r.balanceAfter)}).` };
   });
   const p = paid as { balance: number; paidAt: number } | null;
-  if (p) void mailTopupPaid(t.accountId, id, { storeName: t.businessName, points: t.transferAmount, ...p });
+  if (p) void mailTopupPaid(t.accountId, id, { storeName: t.businessName, points: t.amount, fee: t.uniqueCode, total: t.transferAmount, ...p });
   return res;
 }
 

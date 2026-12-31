@@ -75,7 +75,7 @@ function topupCard(t: Topup, back: string): string {
   const actionable = t.status === 'pending' || t.status === 'expired';
   return `<div class="tp ${t.status === 'pending' ? 'pending' : ''}">
   <div>
-    <div class="amt">${rp(t.transferAmount)}<small>kode unik ${t.uniqueCode} · Poin dikreditkan ${rp(t.transferAmount)}</small></div>
+    <div class="amt">${rp(t.transferAmount)}<small>termasuk biaya admin ${rp(t.uniqueCode)} · Poin masuk ${rp(t.amount)}</small></div>
     <div class="meta">
       ${pill(t.status)}
       <span>Toko: ${t.businessId ? `<a href="/dashboard/businesses/${esc(t.businessId)}?tab=points"><b>${esc(t.businessName ?? '—')}</b></a>` : '—'}</span>
@@ -130,7 +130,7 @@ export function renderPointsPage(d: PointsPageData): string {
           `<a class="${t.status === s ? 'on' : ''}" href="/dashboard/points?tab=topups&status=${s}">${s === 'semua' ? 'Semua' : TOPUP_STATUS[s]!.label} (${helpers.fmtNum(t.counts[s] ?? 0)})</a>`,
       )
       .join('');
-    main = `<p class="mut" style="margin:-4px 0 12px;font-size:13px">Cocokkan <b>nominal transfer persis</b> (termasuk 3 digit kode unik) dengan mutasi rekening, lalu konfirmasi. Konfirmasi hanya sekali berlaku.</p>
+    main = `<p class="mut" style="margin:-4px 0 12px;font-size:13px">Cocokkan <b>nominal transfer persis</b> (termasuk biaya admin) dengan mutasi rekening, lalu konfirmasi. Konfirmasi hanya sekali berlaku.</p>
 <div class="subnav">${sub}</div>
 ${t.items.length ? `<div class="tp-list">${t.items.map((x) => topupCard(x, self)).join('')}</div>` : '<div class="tablewrap"><div class="empty">Tidak ada top-up pada status ini.</div></div>'}
 ${pagerHtml(t.page, t.pages, t.total, (p) => `/dashboard/points?tab=topups&amp;status=${encodeURIComponent(t.status)}&amp;page=${p}`)}`;

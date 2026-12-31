@@ -74,6 +74,7 @@ ${list}
   };
 }
 
+const feeRow = (fee: number): Array<[string, string]> => (fee > 0 ? [['Biaya admin', rp(fee)]] : []);
 const hello = (name: string | null) => (name?.trim() ? `Halo ${name.trim()},` : 'Halo,');
 const HELP = 'Ada yang tidak sesuai? Hubungi kami lewat menu Bantuan di Sirko.';
 
@@ -81,6 +82,8 @@ export interface PlanPaidData {
   name: string | null;
   period: 'monthly' | 'yearly';
   total: number;
+  /** Biaya admin (sudah termasuk di total). */
+  fee: number;
   paidAt: number;
   endsAt: number;
   maxStores: number;
@@ -101,6 +104,8 @@ export function planPaidEmail(d: PlanPaidData): Omit<MailMessage, 'to'> {
       : 'Pembayaran Anda sudah kami terima. Semua fitur Paket Juragan bisa langsung dipakai.',
     rows: [
       ['Paket', `Juragan ${d.period === 'yearly' ? 'Tahunan' : 'Bulanan'}`],
+      ['Harga paket', rp(d.total - d.fee)],
+      ...feeRow(d.fee),
       ['Total dibayar', rp(d.total)],
       ['Waktu diterima', when(d.paidAt)],
       ['Berlaku sampai', until],
@@ -123,7 +128,10 @@ export function planPaidEmail(d: PlanPaidData): Omit<MailMessage, 'to'> {
 export interface TopupPaidData {
   name: string | null;
   storeName: string | null;
+  /** Poin yang masuk = nominal top-up (tanpa biaya admin). */
   points: number;
+  fee: number;
+  total: number;
   balance: number;
   paidAt: number;
   invoice: string;
@@ -135,9 +143,11 @@ export function topupPaidEmail(d: TopupPaidData): Omit<MailMessage, 'to'> {
     preview: `Saldo Poin Sirko Anda sekarang ${nf(d.balance)}.`,
     title: `${nf(d.points)} Poin sudah masuk`,
     greeting: hello(d.name),
-    intro: 'Pembayaran top-up Anda sudah kami terima. Kode unik ikut masuk menjadi Poin.',
+    intro: 'Pembayaran top-up Anda sudah kami terima.',
     rows: [
-      ['Total dibayar', rp(d.points)],
+      ['Nominal top-up', rp(d.points)],
+      ...feeRow(d.fee),
+      ['Total dibayar', rp(d.total)],
       ['Poin masuk', `+${nf(d.points)}`],
       ['Saldo setelah top-up', `${nf(d.balance)} Poin`],
       ...(d.storeName ? ([['Toko', d.storeName]] as Array<[string, string]>) : []),

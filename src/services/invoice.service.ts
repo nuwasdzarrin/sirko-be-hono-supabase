@@ -42,7 +42,8 @@ export async function invoicePdf(kind: string, id: string, sig: string): Promise
     kind === 'topup'
       ? await sql<Row[]>`
           SELECT t.amount, t.unique_code, t.transfer_amount AS total, t.status = 'paid' AS paid, t.status, t.paid_at, t.expires_at, t.created_at,
-                 t.qrisapp_invoice_id, t.pay_url, a.name, a.email::text AS email, b.name AS store
+                 t.qrisapp_invoice_id, t.pay_url, a.name,
+                 (SELECT l.amount FROM point_ledger l WHERE l.type = 'topup' AND l.ref_id = t.id LIMIT 1) AS credited, a.email::text AS email, b.name AS store
           FROM point_topups t LEFT JOIN accounts a ON a.id = t.account_id LEFT JOIN businesses b ON b.id = t.business_id WHERE t.id = ${id}`
       : await sql<Row[]>`
           SELECT p.base_amount AS amount, p.unique_code, p.amount AS total, p.status = 'confirmed' AS paid, p.status, p.reviewed_at AS paid_at,
@@ -71,13 +72,13 @@ export async function invoicePdf(kind: string, id: string, sig: string): Promise
         ? { title: 'Top-up Poin Sirko', note: `${nf(base)} Poin`, amount: base }
         : { title: `Paket Juragan ${yearly ? 'Tahunan' : 'Bulanan'}`, note: active, amount: base },
       ...(total !== base
-        ? [{ title: 'Kode unik pembayaran', note: kind === 'topup' ? `Ikut masuk menjadi ${nf(total - base)} Poin` : 'Untuk mengenali pembayaran Anda', amount: total - base }]
+        ? [{ title: 'Biaya admin', amount: total - base }]
         : []),
     ],
     total,
     benefit:
       kind === 'topup'
-        ? { title: `${nf(total)} Poin ${r.paid ? 'sudah masuk ke saldo Anda' : 'masuk ke saldo setelah dibayar'}`, lines: ['Dipakai untuk menjual pulsa, paket data, dan token listrik dari kasir'] }
+        ? { title: `${nf(Number(r.credited ?? base))} Poin ${r.paid ? 'sudah masuk ke saldo Anda' : 'masuk ke saldo setelah dibayar'}`, lines: ['Dipakai untuk menjual pulsa, paket data, dan token listrik dari kasir'] }
         : {
             title: 'Termasuk dalam Paket Juragan',
             lines: [

@@ -5,7 +5,7 @@ import { useNavigate, useParams } from '@solidjs/router';
 import { ApiError } from '../lib/api';
 import { createLive } from '../lib/live';
 import { can, db, online } from '../state';
-import { rp } from '../pos/calc';
+import { num, rp } from '../pos/calc';
 import {
   cancelTopup, CATEGORY_LABEL, createTopup, getOrder, getPricing, getTopup, ledgerLabel, listOrders, points, pointsLedger, ppobProducts, savePricing, sellPriceFor,
   type LedgerItem, type PpobCategory, type PpobOrder, type PpobPricing, type Topup,
@@ -166,7 +166,7 @@ function PointsTab() {
               setActive(nt.status === 'pending' ? nt : null);
               void refreshBills();
               if (nt.status === 'paid') {
-                setDone(`Pembayaran diterima — ${rp(nt.transferAmount)} Poin sudah masuk.`);
+                setDone(`Pembayaran diterima — ${num(nt.amount)} Poin sudah masuk.`);
                 void loadLedger();
               }
               void refetch();
@@ -224,7 +224,7 @@ function TopupCard(props: { t: Topup; onChange: (t: Topup) => void }) {
           when={auto() && ins()?.qrString}
           fallback={
             <>
-              <p>Transfer tepat <b class="big-amt">{rp(props.t.transferAmount || ins()?.transferAmount || props.t.amount)}</b> (termasuk kode unik {props.t.uniqueCode}) sebelum {fmtWhen(props.t.expiresAt || ins()?.expiresAt || 0)}.</p>
+              <p>Transfer tepat <b class="big-amt">{rp(props.t.transferAmount || ins()?.transferAmount || props.t.amount)}</b> (termasuk biaya admin {rp(props.t.uniqueCode)}) sebelum {fmtWhen(props.t.expiresAt || ins()?.expiresAt || 0)}.</p>
               <Show when={ins()?.qrisImageUrl}><img class="qris" src={ins()!.qrisImageUrl!} alt="QRIS pembayaran top-up" /></Show>
               <Show when={ins()?.accountNo}><p class="small">{ins()!.bankName} <b>{ins()!.accountNo}</b> a.n. {ins()!.accountName}</p></Show>
               <Show when={ins()?.note}><p class="small mut">{ins()!.note}</p></Show>

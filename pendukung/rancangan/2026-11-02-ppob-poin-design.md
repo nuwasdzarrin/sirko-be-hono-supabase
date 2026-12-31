@@ -118,8 +118,8 @@ rupiah; waktu = bigint epoch ms.
   `transfer_amount` (= amount + unique_code), `status` ∈
   `pending | paid | rejected | expired`, `requested_by`, `admin_note`,
   `confirmed_by`, `paid_at`, `expires_at` (24 jam), `created_at`, `updated_at`.
-- Poin yang dikreditkan saat `paid` = `transfer_amount` (kode unik ikut jadi Poin
-  — adil & mudah dicocokkan) **[keputusan saya]**.
+- Poin yang dikreditkan saat `paid` = `amount`; `unique_code` = biaya admin, tidak menjadi
+  Poin **[pemilik, 2026-12-31]**.
 
 **`ppob_products`** — katalog jual
 - `id`, `provider` ∈ `digiflazz | manual`, `sku` (buyer_sku_code / kode manual),
@@ -155,7 +155,7 @@ balasan, webhook, cek status, token ditempel, refund, notifikasi terkirim/gagal)
 bisa jalan hari ini dan nanti diganti/ditambah gateway tanpa mengubah ledger.
 
 1. Pemilik (app) → `POST /v1/points/topups {amount}` (min 20.000, maks 5.000.000).
-2. Server membuat top-up `pending` dengan **kode unik** → balas instruksi:
+2. Server membuat top-up `pending` dengan **biaya admin** → balas instruksi:
    rekening/QRIS tujuan, **nominal transfer persis** (mis. 100.237), batas 24 jam.
 3. Admin dinotifikasi (Telegram) "Top-up baru Rp100.237 — Warung Bu Tini".
 4. Admin cek mutasi bank → di dashboard klik **Konfirmasi** → satu transaksi DB:
@@ -321,7 +321,7 @@ mati dengan rapi (`PPOB_NONAKTIF`), test memakai adaptor palsu.
 ## 14. Keputusan saya yang perlu Anda cek
 
 1. Top-up tahap 1 = transfer bank/QRIS statis + konfirmasi admin (tanpa gateway) **[pemilik: setuju]**.
-2. Kode unik top-up ikut dikreditkan sebagai Poin.
+2. Biaya admin top-up tidak dikreditkan sebagai Poin **[pemilik, 2026-12-31]**.
 3. Notifikasi admin via **Telegram** **[pemilik: setuju]**.
 4. Email via **Resend** (API HTTP) **[pemilik]**; token dikirim ke email pemilik toko + email
    pembeli bila diisi.

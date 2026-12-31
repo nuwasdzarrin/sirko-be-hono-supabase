@@ -149,7 +149,7 @@ suite('Pembayaran QRISApp — top-up Poin & langganan Juragan', () => {
     await sql.end({ timeout: 5 });
   });
 
-  it('top-up → invoice QRISApp: QR dinamis, nominal + kode unik dari QRISApp, tanpa rekening & tanpa notifikasi "cek mutasi"', async () => {
+  it('top-up → invoice QRISApp: QR dinamis, nominal + biaya admin dari QRISApp, tanpa rekening & tanpa notifikasi "cek mutasi"', async () => {
     const r = await req('POST', '/v1/points/topups', token, { amount: 100_000 });
     expect(r.status).toBe(201);
     const { topup, instructions } = r.json.data;
@@ -186,7 +186,7 @@ suite('Pembayaran QRISApp — top-up Poin & langganan Juragan', () => {
     await req('POST', `/v1/points/topups/${t.id}/cancel`, token);
   });
 
-  it('webhook lunas → Poin masuk otomatis sebesar total bayar, sekali saja walau webhook berulang', async () => {
+  it('webhook lunas → Poin masuk otomatis sebesar nominal top-up (tanpa biaya admin), sekali saja walau webhook berulang', async () => {
     const before = await points.balanceOf(accountId);
     const list = (await req('GET', '/v1/points/topups', token)).json.data as any[];
     const t = list.find((x) => x.amount === 100_000 && x.status === 'pending');
@@ -194,7 +194,8 @@ suite('Pembayaran QRISApp — top-up Poin & langganan Juragan', () => {
     const statuses = await Promise.all([webhook(t.qrisappInvoiceId), webhook(t.qrisappInvoiceId), webhook(t.qrisappInvoiceId)]);
     expect(statuses.every((s) => s === 200)).toBe(true);
     const after = await points.balanceOf(accountId);
-    expect(after - before).toBe(t.transferAmount);
+    expect(after - before).toBe(100_000);
+    expect(t.transferAmount).toBeGreaterThan(100_000); // dibayar + biaya admin
     const done = (await points.getTopup(t.id))!;
     expect(done).toMatchObject({ status: 'paid', confirmedBy: 'qrisapp' });
     await new Promise((res) => setTimeout(res, 20));
@@ -206,7 +207,8 @@ suite('Pembayaran QRISApp — top-up Poin & langganan Juragan', () => {
     expect(lain).toHaveLength(0);
     const nf = (v: number) => new Intl.NumberFormat('id-ID').format(v);
     expect(m!.to).toEqual([`qris-${tag}@toko.id`]);
-    expect(m!.subject).toBe(`Top-up berhasil, ${nf(t.transferAmount)} Poin sudah masuk`);
+    expect(m!.subject).toBe(`Top-up berhasil, ${nf(t.amount)} Poin sudah masuk`);
+    expect(m!.text).toContain(`Biaya admin: Rp${nf(t.uniqueCode)}\nTotal dibayar: Rp${nf(t.transferAmount)}\nPoin masuk: +${nf(t.amount)}`);
     expect(m!.text).toContain(`Saldo setelah top-up: ${nf(after)} Poin`);
   });
 
@@ -218,7 +220,7 @@ suite('Pembayaran QRISApp — top-up Poin & langganan Juragan', () => {
     expect(await webhook(t.qrisappInvoiceId)).toBe(200);
     await new Promise((res) => setTimeout(res, 100));
     mailDown = false;
-    expect((await points.balanceOf(accountId)) - before).toBe(t.transferAmount);
+    expect((await points.balanceOf(accountId)) - before).toBe(t.amount);
   });
 
   it('webhook tak sampai → polling app (GET /topups/:id) mendeteksi lunas', async () => {
@@ -315,7 +317,7 @@ suite('Pembayaran QRISApp — top-up Poin & langganan Juragan', () => {
   });
 
   it('isi email: nama & toko di-escape', () => {
-    const m = topupPaidEmail({ name: '<b>Budi</b>', storeName: 'A & "B"', points: 50_101, balance: 60_000, paidAt: Date.now(), invoice: 'https://x.test/i' });
+    const m = topupPaidEmail({ name: '<b>Budi</b>', storeName: 'A & "B"', points: 50_000, fee: 101, total: 50_101, balance: 60_000, paidAt: Date.now(), invoice: 'https://x.test/i' });
     expect(m.html).not.toContain('<b>Budi</b>');
     expect(m.html).toContain('A &#38; &#34;B&#34;');
   });

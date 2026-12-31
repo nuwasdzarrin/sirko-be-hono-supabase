@@ -10,7 +10,7 @@ import { mailPlanPaid } from './payment-mail.service.js';
 import type { EffectivePlan, PlanPeriod } from './plan.service.js';
 
 /**
- * Langganan Paket Juragan: QRIS statis + kode unik + konfirmasi admin
+ * Langganan Paket Juragan: QRIS statis + biaya admin + konfirmasi admin
  * (JURAGAN.md §3.3, kontrak app §3). Langganan melekat ke AKUN owner (K6);
  * tidak terhubung dengan Poin Sirko (J5).
  */
@@ -74,7 +74,7 @@ export async function notifyPaymentPending(info: {
 ` +
       `Periode: ${info.period === 'yearly' ? 'Tahunan' : 'Bulanan'}
 ` +
-      `Nominal QRIS: <b>${rupiah(info.amount)}</b> (kode unik ${info.uniqueCode})
+      `Nominal QRIS: <b>${rupiah(info.amount)}</b> (termasuk biaya admin ${rupiah(info.uniqueCode)})
 ` +
       `Cek mutasi lalu konfirmasi di dashboard.`,
     linkPath: '/dashboard/subscriptions',
@@ -175,7 +175,7 @@ async function ownerAccount(auth: { userId: string; role: string }): Promise<str
 }
 
 /**
- * POST /v1/plan/checkout — buat permintaan bayar `pending` (harga + kode unik
+ * POST /v1/plan/checkout — buat permintaan bayar `pending` (harga + biaya admin
  * 1–999). Satu pending per akun: yang lama jadi `expired`. Dua pending aktif
  * tak pernah bernominal sama (unique index parsial + coba ulang).
  */
@@ -409,8 +409,8 @@ export function addPeriod(ms: number, period: PlanPeriod): number {
  * tetap boleh dikonfirmasi (dana masuk terlambat). Konfirmasi ganda ditolak.
  */
 export async function confirmPayment(id: string, admin: string): Promise<{ startsAt: number; endsAt: number }> {
-  const { accountId, period, total, paidAt, ...r } = await confirmPaymentTx(id, admin);
-  void mailPlanPaid(accountId, id, { period, total, paidAt, endsAt: r.endsAt, renewal: r.startsAt > paidAt });
+  const { accountId, period, total, fee, paidAt, ...r } = await confirmPaymentTx(id, admin);
+  void mailPlanPaid(accountId, id, { period, total, fee, paidAt, endsAt: r.endsAt, renewal: r.startsAt > paidAt });
   if (admin !== 'qrisapp') {
     const [p] = await sql<{ inv: string | null }[]>`SELECT qrisapp_invoice_id AS inv FROM subscription_payments WHERE id = ${id}`;
     await qa.markPaidQuietly(p?.inv); // samakan catatan QRISApp
@@ -421,7 +421,7 @@ export async function confirmPayment(id: string, admin: string): Promise<{ start
 async function confirmPaymentTx(
   id: string,
   admin: string,
-): Promise<{ startsAt: number; endsAt: number; accountId: string; period: PlanPeriod; total: number; paidAt: number }> {
+): Promise<{ startsAt: number; endsAt: number; accountId: string; period: PlanPeriod; total: number; fee: number; paidAt: number }> {
   const now = nowMs();
   return sql.begin(async (tx) => {
     const [p] = await tx<PaymentRow[]>`
@@ -442,7 +442,7 @@ async function confirmPaymentTx(
              WHERE id = ${id}`;
     await tx`INSERT INTO subscriptions (id, account_id, plan, period, starts_at, ends_at, payment_id, created_by, created_at)
              VALUES (${uuid()}, ${accountId}, 'juragan', ${p.period as string}, ${startsAt}, ${endsAt}, ${id}, 'payment', ${now})`;
-    return { startsAt, endsAt, accountId, period: p.period as PlanPeriod, total: Number(p.amount), paidAt: now };
+    return { startsAt, endsAt, accountId, period: p.period as PlanPeriod, total: Number(p.amount), fee: Number(p.amount) - Number(p.base_amount), paidAt: now };
   });
 }
 

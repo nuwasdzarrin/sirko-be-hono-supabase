@@ -90,7 +90,7 @@ suite('Poin Sirko — tahap 1', () => {
     expect(accountId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('top-up: validasi nominal, kode unik, instruksi, notifikasi admin', async () => {
+  it('top-up: validasi nominal, biaya admin, instruksi, notifikasi admin', async () => {
     expect((await req('POST', '/v1/points/topups', A.token, { amount: 5000 })).status).toBe(422);
     expect((await req('POST', '/v1/points/topups', A.token, { amount: 99_000_000 })).status).toBe(422);
 
@@ -138,14 +138,14 @@ suite('Poin Sirko — tahap 1', () => {
     const t = list.find((x) => x.amount === 100_000)!;
     const results = await Promise.all(Array.from({ length: 5 }, () => points.adminConfirmTopup(t.id, 'tester')));
     expect(results.filter((r) => r.ok)).toHaveLength(1);
-    expect(await points.balanceOf(accountId)).toBe(t.transferAmount);
-    expect(await ledgerSum(accountId)).toBe(t.transferAmount);
+    expect(await points.balanceOf(accountId)).toBe(t.amount);
+    expect(await ledgerSum(accountId)).toBe(t.amount);
 
     const again = await points.adminConfirmTopup(t.id, 'tester');
     expect(again.ok).toBe(false);
     const s = await req('GET', '/v1/points', A.token);
-    expect(s.json.data.balance).toBe(t.transferAmount);
-    expect(s.json.data.ledger[0]).toMatchObject({ type: 'topup', amount: t.transferAmount, businessName: `Toko Poin ${tag}` });
+    expect(s.json.data.balance).toBe(t.amount);
+    expect(s.json.data.ledger[0]).toMatchObject({ type: 'topup', amount: t.amount, businessName: `Toko Poin ${tag}` });
   });
 
   it('top-up kedaluwarsa tetap bisa dikonfirmasi admin (dana telat masuk); tolak', async () => {
@@ -155,7 +155,7 @@ suite('Poin Sirko — tahap 1', () => {
     expect(await points.expireStale()).toBeGreaterThanOrEqual(1);
     const before = await points.balanceOf(accountId);
     expect((await points.adminConfirmTopup(t20.id, 'tester')).ok).toBe(true);
-    expect(await points.balanceOf(accountId)).toBe(before + t20.transferAmount);
+    expect(await points.balanceOf(accountId)).toBe(before + t20.amount);
 
     const r = await req('POST', '/v1/points/topups', A.token, { amount: 25_000 });
     const rej = await points.adminRejectTopup(r.json.data.topup.id, 'tester', 'dana tidak masuk');
@@ -234,7 +234,7 @@ suite('Poin Sirko — tahap 1', () => {
     expect(t.json.data.topup.businessName).toBe(`Cabang ${tag}`); // tercatat toko pengaju
     await points.adminConfirmTopup(t.json.data.topup.id, 'tester');
     const after = await req('GET', '/v1/points', A.token);
-    expect(after.json.data.balance).toBe(s1.json.data.balance + t.json.data.topup.transferAmount);
+    expect(after.json.data.balance).toBe(s1.json.data.balance + t.json.data.topup.amount);
   });
 
   it('GET /v1/points/topups/:id: instruksi hanya saat menunggu; akun lain → 404', async () => {
@@ -296,7 +296,7 @@ suite('Poin Sirko — tahap 1', () => {
       expect(c1.status).toBe(302);
       expect(c1.headers.get('location')).toBe('/dashboard/points?tab=topups');
       await form(`/dashboard/points/topups/${t.id}/confirm`, { back: 'https://evil.example' });
-      expect(await points.balanceOf(accountId)).toBe(before + t.transferAmount);
+      expect(await points.balanceOf(accountId)).toBe(before + t.amount);
       expect((await points.getTopup(t.id))!.confirmedBy).toBe(process.env.DASHBOARD_USER);
     });
 

@@ -19,8 +19,9 @@ export interface Bill {
   title: string;
   /** Harga dasar (nominal top-up / harga paket). */
   amount: number;
+  /** Biaya admin (1–999, dari QRISApp; membuat nominal tiap tagihan berbeda). Tidak menjadi Poin. */
   uniqueCode: number;
-  /** Total yang dibayar/harus dibayar (amount + kode unik). */
+  /** Total yang dibayar/harus dibayar (amount + biaya admin). */
   total: number;
   status: BillStatus;
   createdAt: number;

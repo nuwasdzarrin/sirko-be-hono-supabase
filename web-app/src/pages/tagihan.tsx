@@ -64,10 +64,9 @@ function BillDetail(props: { b: Bill; onClose: () => void }) {
         <dl><For each={rows()}>{([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>}</For></dl>
         <dl>
           <div><dt>{b().kind === 'topup' ? 'Nominal top-up' : 'Harga paket'}</dt><dd>{rp(b().amount)}</dd></div>
-          <Show when={b().uniqueCode}><div><dt>Kode unik</dt><dd>{rp(b().uniqueCode)}</dd></div></Show>
+          <Show when={b().uniqueCode}><div><dt>Biaya admin</dt><dd>{rp(b().uniqueCode)}</dd></div></Show>
           <div class="bill-sum"><dt>Total</dt><dd>{rp(b().total)}</dd></div>
         </dl>
-        <Show when={b().status === 'paid' && b().kind === 'topup'}><p class="small mut">Kode unik ikut masuk menjadi Poin.</p></Show>
         <InvoiceLink b={b()} class="btn primary block" />
         <Show when={!b().invoicePath}><p class="small mut">Tagihan ini tidak dibayar, jadi tidak ada invoice untuk diunduh.</p></Show>
       </div>
@@ -102,7 +101,7 @@ function PendingBill(props: { b: Bill }) {
         when={props.b.qrString}
         fallback={
           <p class="small">
-            Tagihan transfer manual {rp(props.b.total)} (kode unik {props.b.uniqueCode}) — menunggu konfirmasi admin Sirko. Hubungi bantuan bila sudah membayar.
+            Tagihan transfer manual {rp(props.b.total)} (termasuk biaya admin {rp(props.b.uniqueCode)}) — menunggu konfirmasi admin Sirko. Hubungi bantuan bila sudah membayar.
           </p>
         }
       >
