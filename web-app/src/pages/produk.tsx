@@ -1,7 +1,7 @@
 import { isMobile } from '../lib/media';
 import { fmtWhen } from '../lib/format';
 import { ask } from '../ui/ask';
-import { createEffect, createMemo, createSignal, For, Show, untrack } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, lazy, Show, Suspense, untrack } from 'solid-js';
 import { useNavigate, useParams, useSearchParams } from '@solidjs/router';
 import type { Row } from '../db/db';
 import { createLive } from '../lib/live';
@@ -21,6 +21,8 @@ import { lookupBarcode, type CatalogItem } from '../cloud/catalog';
 import { findCachedByBarcode, upsertCatalog } from '../db/catalog';
 import { online, user } from '../state';
 
+const ImportDialog = lazy(() => import('../import/dialog'));
+
 const live = (r: Row) => r.deletedAt == null;
 const byName = (a: Row, b: Row) => String(a.name).localeCompare(String(b.name));
 const msg = (e: unknown) => (e instanceof PosError ? e.message : `Gagal: ${(e as Error).message}`);
@@ -34,7 +36,7 @@ const toDateInput = (ms: unknown) => {
 const fromDateInput = (s: string) => (s ? new Date(`${s}T00:00:00`).getTime() : null);
 
 type Filter = 'all' | 'alert' | 'low' | 'expiry' | 'price' | 'deleted';
-type Dlg = { kind: 'adjust'; product: Row; variant?: Row } | { kind: 'stockin' } | { kind: 'cats' } | { kind: 'units' } | { kind: 'flow' } | null;
+type Dlg = { kind: 'adjust'; product: Row; variant?: Row } | { kind: 'stockin' } | { kind: 'import' } | { kind: 'cats' } | { kind: 'units' } | { kind: 'flow' } | null;
 
 export function ProdukPage() {
   const params = useParams();
@@ -46,6 +48,7 @@ export function ProdukPage() {
   // Pintasan Beranda (HP): ?aksi=stok-masuk membuka Stok Masuk · ?f=menipis menyaring stok menipis.
   const [search] = useSearchParams();
   if (search.aksi === 'stok-masuk') setDlg({ kind: 'stockin' });
+  if (search.aksi === 'impor' && can('addProduct')) setDlg({ kind: 'import' });
   if (search.f === 'menipis') setFilter('low');
   // Tab Fisik | PPOB (ProductsPage aplikasi). Harga jual PPOB hanya bisa diatur pemilik & admin.
   const canPricing = () => !!user()?.isOwner || user()?.role === 'admin';
@@ -111,6 +114,7 @@ export function ProdukPage() {
           </div>
           <div class="m-toolbar tools">
             <button class="pos-tool" onClick={() => setDlg({ kind: 'stockin' })}><Icon name="moveToInbox" /><span>Stok masuk</span></button>
+            <Show when={!isMobile() && can('addProduct')}><button class="pos-tool" title="Masukkan banyak barang dari Excel" onClick={() => setDlg({ kind: 'import' })}><Icon name="uploadFile" /><span>Impor</span></button></Show>
             <button class={`pos-tool ${filter() === 'alert' ? 'on' : ''}`} aria-pressed={filter() === 'alert'} title="Stok menipis & kedaluwarsa" onClick={() => setFilter(filter() === 'alert' ? 'all' : 'alert')}>
               <Icon name="warningAmber" /><span>Perlu dicek</span>
               <Show when={counts().alert}><b class="pos-tool-n">{counts().alert}</b></Show>
@@ -121,6 +125,7 @@ export function ProdukPage() {
               <Show when={menu()}>
                 <div class="m-menu-bg" onClick={() => setMenu(false)} />
                 <div class="m-menu" onClick={() => setMenu(false)}>
+                  <Show when={can('addProduct')}><button onClick={() => setDlg({ kind: 'import' })}>Impor dari Excel</button></Show>
                   <button onClick={() => setDlg({ kind: 'flow' })}>Arus stok</button>
                   <Show when={can('recycleBin')}><button onClick={() => setFilter('deleted')}>Produk terhapus</button></Show>
                 </div>
@@ -142,7 +147,7 @@ export function ProdukPage() {
               each={list().slice(0, 500)}
               fallback={
                 <div class="m-empty">
-                  <Show when={products().length} fallback={<><Icon name="inventory2" size={64} style={{ color: 'var(--m-primary)' }} /><b>Belum ada produk</b><span class="small">Tambah produk pertama Anda dengan tombol "Tambah produk".</span></>}>
+                  <Show when={products().length} fallback={<><Icon name="inventory2" size={64} style={{ color: 'var(--m-primary)' }} /><b>Belum ada produk</b><span class="small">Tambah produk pertama Anda dengan tombol "Tambah produk".</span><Show when={can('addProduct')}><button class="btn" onClick={() => setDlg({ kind: 'import' })}><Icon name="uploadFile" size={18} />Impor dari Excel</button></Show></>}>
                     <Icon name="search" size={56} /><b>Tidak ada produk yang cocok.</b>
                   </Show>
                 </div>
@@ -202,6 +207,8 @@ export function ProdukPage() {
               return <AdjustDialog product={d.product} variant={d.variant} onClose={close} say={say} />;
             case 'stockin':
               return <StockInDialog products={products().filter((p) => live(p) && p.hasVariants !== true)} onClose={close} say={say} />;
+            case 'import':
+              return <Suspense><ImportDialog onClose={close} /></Suspense>;
             case 'cats':
               return <NamesDialog title="Kategori" rows={categories()} onSave={(id, name) => saveCategory(db()!, { id, name })} onDelete={(id) => deleteCategory(db()!, id)} onClose={close} />;
             case 'units':

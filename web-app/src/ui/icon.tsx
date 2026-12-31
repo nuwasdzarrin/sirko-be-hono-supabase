@@ -80,6 +80,7 @@ import photoLibrary from '@material-design-icons/svg/outlined/photo_library.svg?
 import cloud from '@material-design-icons/svg/outlined/cloud.svg?raw';
 import workspacePremiumFilled from '@material-design-icons/svg/filled/workspace_premium.svg?raw';
 import download from '@material-design-icons/svg/outlined/download.svg?raw';
+import uploadFile from '@material-design-icons/svg/outlined/upload_file.svg?raw';
 import infoIcon from '@material-design-icons/svg/outlined/info.svg?raw';
 import notifications from '@material-design-icons/svg/outlined/notifications.svg?raw';
 import installDesktop from '@material-design-icons/svg/outlined/install_desktop.svg?raw';
@@ -95,7 +96,7 @@ const ICONS = {
   personAdd, remove, add, localOffer, discount, arrowBack, tableView, pictureAsPdf, check, sync, category,
   straighten, supportAgent, menu, menuOpen, qrCodeScanner, cameraSwitch, history, collapseRight,
   menuBook, addAPhoto, editNote, verified, inbox, checkCircle, cancel, hourglassTop, send, photoCamera, photoLibrary, cloud,
-  workspacePremiumFilled, download, info: infoIcon, notifications, installDesktop, installMobile, iosShare,
+  workspacePremiumFilled, download, uploadFile, info: infoIcon, notifications, installDesktop, installMobile, iosShare,
 } as const;
 
 export type IconName = keyof typeof ICONS;

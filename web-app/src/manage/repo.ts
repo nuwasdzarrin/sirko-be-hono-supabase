@@ -1,6 +1,7 @@
 import type { Row, StoreDb } from '../db/db';
 import { hashPin, uuid } from '../lib/crypto';
 import { encodePermissions, resolvePermissions, type AppRole, type Permission } from '../lib/permissions';
+import { existingFrom, nameKey, type ImportItem } from '../import/plan';
 import type { PaymentMethod } from '../pos/calc';
 import { assertStock, KEY_DEFAULT_CASH_WALLET, getSetting, PosError, setSetting, type PaymentOptions } from '../pos/repo';
 
@@ -245,6 +246,58 @@ export async function stockInSession(db: StoreDb, lines: StockInLine[]): Promise
       }
     }
     return { created, updated, totalQty };
+  });
+}
+
+/**
+ * Impor barang dari file (halaman Produk → Impor). Semua barang masuk atau tidak sama sekali. Barang yang
+ * nama/barcode-nya sudah ada dilewati lagi di sini: data bisa berubah (sinkron) sejak daftar diperiksa.
+ */
+export async function importProducts(db: StoreDb, items: ImportItem[]): Promise<{ created: number; skipped: number }> {
+  return txn(db, ['products', 'product_variants', 'stock_logs', 'categories', 'units'], async () => {
+    const now = Date.now();
+    const seen = existingFrom(await db.t('products').toArray(), await db.t('product_variants').toArray());
+    const finder = async (table: 'categories' | 'units') => {
+      const ids = new Map((await db.t(table).toArray()).filter(live).map((r) => [nameKey(r.name), r.id]));
+      const added: Row[] = [];
+      return {
+        added,
+        id: (name: string | null) => {
+          if (!name) return null;
+          const k = nameKey(name);
+          if (!ids.has(k)) {
+            const r = fresh(now, table === 'categories' ? { name, color: null, sortOrder: 0 } : { name, isBaseUnit: false });
+            added.push(r);
+            ids.set(k, r.id);
+          }
+          return ids.get(k)!;
+        },
+      };
+    };
+    const cats = await finder('categories');
+    const units = await finder('units');
+    const products: Row[] = [];
+    const logs: Row[] = [];
+    for (const i of items) {
+      assertStock(i.stock, `Stok "${i.name}"`);
+      assertStock(i.minStock, 'Stok minimum');
+      const k = nameKey(i.name);
+      if (!k || seen.names.has(k) || (i.barcode && seen.barcodes.has(i.barcode))) continue;
+      seen.names.set(k, i.name);
+      if (i.barcode) seen.barcodes.set(i.barcode, i.name);
+      const p = fresh(now, {
+        name: i.name, barcode: i.barcode, categoryId: cats.id(i.category), unitId: units.id(i.unit),
+        costPrice: i.costPrice, sellingPrice: i.sellingPrice, stock: i.stock, minStock: i.minStock, expiryDate: null,
+        imagePath: null, hasVariants: false, isActive: true, needsPrice: i.sellingPrice <= 0,
+      });
+      products.push(p);
+      if (i.stock) logs.push(logRow(now, { productId: p.id, type: 'initial', qtyChange: i.stock, stockAfter: i.stock, refType: 'initial', note: 'Impor dari file' }));
+    }
+    await db.t('categories').bulkPut(cats.added);
+    await db.t('units').bulkPut(units.added);
+    await db.t('products').bulkPut(products);
+    await db.t('stock_logs').bulkPut(logs);
+    return { created: products.length, skipped: items.length - products.length };
   });
 }
 
