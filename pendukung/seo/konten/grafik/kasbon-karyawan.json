@@ -1,0 +1,11 @@
+{
+  "slug": "kasbon-karyawan",
+  "type": "bar",
+  "title": "Gaji diterima saat kasbon Rp600.000 dicicil",
+  "subtitle": "Gaji Rp1.800.000 dikurangi cicilan per gajian, tanpa bunga",
+  "unit": "Rp",
+  "labels": ["1 kali", "2 kali", "3 kali", "4 kali"],
+  "values": [1200000, 1500000, 1600000, 1650000],
+  "highlight": 2,
+  "note": "Ilustrasi toko contoh, bukan data nyata."
+}

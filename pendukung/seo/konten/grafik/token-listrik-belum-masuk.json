@@ -1,0 +1,11 @@
+{
+  "slug": "token-listrik-belum-masuk",
+  "type": "bar",
+  "title": "Penjualan untuk menutup satu token dobel",
+  "subtitle": "Jumlah transaksi token lain yang dibutuhkan, untung Rp2.300 per transaksi",
+  "unit": "",
+  "labels": ["Rp20.000", "Rp50.000", "Rp100.000", "Rp200.000"],
+  "values": [8, 21, 43, 87],
+  "highlight": 1,
+  "note": "Ilustrasi: modal nominal + Rp200, harga jual nominal + Rp2.500. Bukan data nyata."
+}

@@ -1,0 +1,11 @@
+{
+  "slug": "parcel-lebaran-sembako",
+  "type": "bar",
+  "title": "Uang titipan tabungan parcel 20 peserta",
+  "subtitle": "Setoran Rp30.000 per orang per pekan; menjadi hutang barang sampai parcel diserahkan",
+  "unit": "Rp",
+  "labels": ["25 Jan", "1 Feb", "8 Feb", "15 Feb", "22 Feb", "1 Mar"],
+  "values": [600000, 1200000, 1800000, 2400000, 3000000, 3600000],
+  "highlight": 5,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

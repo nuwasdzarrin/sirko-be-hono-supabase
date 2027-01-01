@@ -1,0 +1,11 @@
+{
+  "slug": "gaji-karyawan-toko-sembako",
+  "type": "hbar",
+  "title": "Batas bawah upah usaha mikro & kecil 2027",
+  "subtitle": "50% dari UMP 2027 per bulan; cek UMK bila kabupaten/kota Anda punya",
+  "unit": "Rp",
+  "labels": ["DKI Jakarta", "Bali", "Sulawesi Selatan", "Sumatera Utara", "Banten", "Jawa Barat", "Jawa Timur", "DI Yogyakarta", "Jawa Tengah", "Nusa Tenggara Timur"],
+  "values": [3068471, 2279644, 2116957, 1705000, 1686414, 1500000, 1365000, 1362500, 1327727, 1301221],
+  "highlight": 0,
+  "note": "Sumber: UMP 2027 (Katadata, 9 Des 2026) dan UU 27/2026 Pasal 144; dihitung ulang, dibulatkan ke atas."
+}

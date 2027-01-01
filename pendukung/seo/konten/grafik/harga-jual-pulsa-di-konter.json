@@ -1,0 +1,11 @@
+{
+  "slug": "harga-jual-pulsa-di-konter",
+  "type": "hbar",
+  "title": "Selisih modal di atas nominal, pulsa Rp5.000",
+  "subtitle": "Harga modal agen dikurangi nominal Rp5.000, per operator",
+  "unit": "Rp",
+  "labels": ["Smartfren", "Telkomsel", "Tri", "XL", "Axis", "Indosat"],
+  "values": [180, 395, 395, 975, 975, 1750],
+  "highlight": 5,
+  "note": "Sumber: daftar harga Portal Pulsa, 1 Januari 2027. Harga dapat berubah."
+}

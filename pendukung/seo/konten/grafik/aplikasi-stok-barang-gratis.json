@@ -1,0 +1,11 @@
+{
+  "slug": "aplikasi-stok-barang-gratis",
+  "type": "hbar",
+  "title": "Batas jumlah barang di versi gratis",
+  "subtitle": "Dibandingkan dengan satu warung contoh yang punya 350 jenis barang",
+  "unit": "",
+  "labels": ["BoxHero Personal", "Sortly Free", "Warung contoh (ilustrasi)", "Kasir Pintar Free"],
+  "values": [100, 100, 350, 1000],
+  "highlight": 2,
+  "note": "Sumber: halaman harga resmi, dicek Januari 2027. Angka warung contoh adalah ilustrasi."
+}

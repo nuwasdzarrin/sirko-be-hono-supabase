@@ -1,0 +1,11 @@
+{
+  "slug": "pinjaman-modal-warung-sembako",
+  "type": "hbar",
+  "title": "Bunga pinjaman Rp10 juta selama setahun",
+  "subtitle": "Perkiraan bunga 12 bulan, di luar biaya lain; pinjaman daring memakai batas atas OJK",
+  "unit": "Rp",
+  "labels": ["KUR super mikro (3% efektif)", "PNM Mekaar (8% flat)", "Kredit mikro bank (0,90% flat per bulan)", "Pinjaman daring (batas atas 0,1% per hari)"],
+  "values": [163000, 800000, 1080000, 3650000],
+  "highlight": 0,
+  "note": "Hitungan dari Permenko 1/2026, PNM, Bank Mandiri, SEOJK 19/2025 (dicek Januari 2027)."
+}

@@ -1,0 +1,11 @@
+{
+  "slug": "margin-keuntungan-warung-sembako",
+  "type": "hbar",
+  "title": "Laba kotor per kategori di warung contoh",
+  "subtitle": "Omzet Rp36 juta sebulan; jajanan hanya 10% omzet tetapi hampir 22% laba",
+  "unit": "Rp",
+  "labels": ["Sembako pokok (margin 6%)", "Jajanan (22%)", "Minuman (18%)", "Mi dan bumbu (12,5%)", "Rumah tangga (15%)", "Rokok (5%)"],
+  "values": [972000, 792000, 648000, 540000, 432000, 270000],
+  "highlight": 1,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

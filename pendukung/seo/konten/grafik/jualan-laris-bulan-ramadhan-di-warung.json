@@ -1,0 +1,11 @@
+{
+  "slug": "jualan-laris-bulan-ramadhan-di-warung",
+  "type": "bar",
+  "title": "Sirup laku dua kali puncak selama Ramadhan",
+  "subtitle": "Botol sirup terjual per pekan; puncak tertinggi di pekan menjelang Lebaran",
+  "unit": "",
+  "labels": ["Biasa", "Sebelum", "Pekan 1", "Pekan 2", "Pekan 3", "Pekan 4", "Sesudah"],
+  "values": [4, 10, 16, 10, 12, 24, 3],
+  "highlight": 5,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

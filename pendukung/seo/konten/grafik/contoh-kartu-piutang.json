@@ -1,0 +1,11 @@
+{
+  "slug": "contoh-kartu-piutang",
+  "type": "bar",
+  "title": "Piutang toko menurut umur nota",
+  "subtitle": "Lima pelanggan, jumlah Rp1.200.000 per 26 Januari 2027",
+  "unit": "Rp",
+  "labels": ["0–14 hari", "15–30 hari", "31–60 hari", "Lebih dari 60 hari"],
+  "values": [380000, 335000, 275000, 210000],
+  "highlight": 3,
+  "note": "Ilustrasi toko contoh, bukan data nyata."
+}

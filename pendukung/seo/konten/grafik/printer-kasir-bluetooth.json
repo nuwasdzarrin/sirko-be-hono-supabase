@@ -1,0 +1,11 @@
+{
+  "slug": "printer-kasir-bluetooth",
+  "type": "bar",
+  "title": "Biaya kertas struk per bulan",
+  "subtitle": "Menurut jumlah struk per hari; 80 struk per gulung, Rp2.490 per gulung",
+  "unit": "Rp",
+  "labels": ["20 struk", "50 struk", "100 struk", "150 struk"],
+  "values": [19920, 47310, 94620, 141930],
+  "highlight": 0,
+  "note": "Ilustrasi. Harga kertas: Ruparupa, 10 gulung Rp24.900 (dicek Januari 2027)."
+}

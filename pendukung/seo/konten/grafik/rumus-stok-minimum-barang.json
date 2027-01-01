@@ -1,0 +1,11 @@
+{
+  "slug": "rumus-stok-minimum-barang",
+  "type": "bar",
+  "title": "Patokan stok mi instan menurut cara kulakan",
+  "subtitle": "Dalam bungkus; rata-rata terjual 15 per hari, barang datang 2 hari setelah dipesan",
+  "unit": "",
+  "labels": ["Tanpa cadangan", "Cadangan 1 hari", "Kondisi terburuk", "Batas isi sales mingguan"],
+  "values": [30, 45, 66, 150],
+  "highlight": 1,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

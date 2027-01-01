@@ -1,0 +1,11 @@
+{
+  "slug": "contoh-surat-tagihan-hutang",
+  "type": "bar",
+  "title": "Sisa hutang turun setelah ada kesepakatan",
+  "subtitle": "Bayar Rp175.000, lalu empat cicilan Rp150.000 setiap dua minggu",
+  "unit": "Rp",
+  "labels": ["5 Jan", "12 Jan", "1 Feb", "15 Feb", "1 Mar", "15 Mar"],
+  "values": [775000, 600000, 450000, 300000, 150000, 0],
+  "highlight": 0,
+  "note": "Ilustrasi toko contoh, bukan data nyata."
+}
