@@ -1,0 +1,11 @@
+{
+  "slug": "perputaran-stok-barang",
+  "type": "hbar",
+  "title": "Berapa hari barang mengendap di rak?",
+  "subtitle": "Lama stok per kategori di warung contoh, dalam hari",
+  "unit": "",
+  "labels": ["Sembako pokok", "Mi instan & bahan masak", "Minuman", "Makanan ringan", "Sabun & kebutuhan rumah", "Alat tulis & mainan"],
+  "values": [10, 15, 20, 30, 45, 60],
+  "highlight": 5,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

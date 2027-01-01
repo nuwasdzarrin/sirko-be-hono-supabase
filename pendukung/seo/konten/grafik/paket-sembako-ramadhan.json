@@ -1,0 +1,11 @@
+{
+  "slug": "paket-sembako-ramadhan",
+  "type": "hbar",
+  "title": "Untung 100 paket sembako saat harga naik",
+  "subtitle": "Untung bersih 100 paket seharga Rp100.000 dalam lima keadaan harga modal",
+  "unit": "Rp",
+  "labels": ["Harga tetap", "Minyak +Rp1.000/liter", "Beras +Rp1.000/kg", "Beras +Rp1.500/kg", "Beras, minyak, gula +Rp1.000"],
+  "values": [500000, 400000, 250000, 125000, 50000],
+  "highlight": 2,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

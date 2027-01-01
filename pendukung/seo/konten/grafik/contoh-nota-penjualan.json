@@ -1,0 +1,11 @@
+{
+  "slug": "contoh-nota-penjualan",
+  "type": "bar",
+  "title": "Rekap tujuh nota dalam satu hari",
+  "subtitle": "Nilai menurut cara bayar; yang menjadi hutang belum masuk sebagai uang",
+  "unit": "Rp",
+  "labels": ["Tunai", "Transfer", "QRIS", "Jadi hutang"],
+  "values": [798000, 698000, 86000, 100000],
+  "highlight": 3,
+  "note": "Ilustrasi toko contoh, bukan data nyata. Tunai sudah dikurangi retur Rp19.000."
+}

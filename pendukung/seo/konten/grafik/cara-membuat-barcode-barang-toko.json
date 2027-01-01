@@ -1,0 +1,11 @@
+{
+  "slug": "cara-membuat-barcode-barang-toko",
+  "type": "hbar",
+  "title": "Lebar barcode menurut jenisnya (mm)",
+  "subtitle": "Garis terkecil 0,33 mm, sudah termasuk ruang kosong di kiri dan kanan",
+  "unit": "",
+  "labels": ["Code 128, 4 angka", "EAN-8", "Code 128, 6 angka", "EAN-13", "Code 39, 4 angka", "Code 39, 6 angka"],
+  "values": [25, 27, 29, 37, 38, 49],
+  "highlight": 4,
+  "note": "Hitungan dari jumlah modul tiap jenis barcode, dibulatkan ke milimeter."
+}

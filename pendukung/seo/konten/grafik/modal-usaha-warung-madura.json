@@ -1,0 +1,11 @@
+{
+  "slug": "modal-usaha-warung-madura",
+  "type": "hbar",
+  "title": "Contoh rincian modal warung Madura Rp50 juta",
+  "subtitle": "Kios sewa kecil, buka 24 jam, termasuk sewa satu tahun",
+  "unit": "Rp",
+  "labels": ["Stok awal", "Sewa kios satu tahun", "Rak dan etalase", "Uang laci dan cadangan", "Kulkas minuman bekas", "Cat, lampu, perbaikan", "Timbangan, laci, kamera"],
+  "values": [22000000, 12000000, 5000000, 5000000, 2500000, 2000000, 1500000],
+  "highlight": 0,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

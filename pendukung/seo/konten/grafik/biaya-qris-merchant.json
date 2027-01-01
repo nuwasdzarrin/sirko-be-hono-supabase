@@ -1,0 +1,11 @@
+{
+  "slug": "biaya-qris-merchant",
+  "type": "hbar",
+  "title": "Potongan MDR sebulan, penjualan QRIS sama",
+  "subtitle": "404 pembayaran QRIS, total Rp19.700.000",
+  "unit": "Rp",
+  "labels": ["Usaha mikro", "Usaha kecil", "Usaha kecil, aturan lama"],
+  "values": [7800, 46200, 137900],
+  "highlight": 0,
+  "note": "Ilustrasi warung contoh. Tarif: Bank Indonesia, berlaku 1 Oktober 2026."
+}

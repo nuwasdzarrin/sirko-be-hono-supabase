@@ -1,0 +1,11 @@
+{
+  "slug": "cara-menentukan-harga-grosir-dan-eceran",
+  "type": "bar",
+  "title": "Untung satu nota bisa turun di batas harga grosir",
+  "subtitle": "Dalam rupiah; minyak modal Rp16.250, dijual Rp18.000 / ≥6 Rp17.500 / ≥12 Rp17.000",
+  "unit": "",
+  "labels": ["1 botol", "5 botol", "6 botol", "11 botol", "12 botol", "24 botol"],
+  "values": [1750, 8750, 7500, 13750, 9000, 18000],
+  "highlight": 4,
+  "note": "Ilustrasi, sebelum biaya melayani. Bukan data nyata."
+}

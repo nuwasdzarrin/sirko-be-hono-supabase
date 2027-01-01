@@ -1,0 +1,11 @@
+{
+  "slug": "aplikasi-kasir-excel-gratis",
+  "type": "bar",
+  "title": "Baris penjualan yang menumpuk di satu file Excel",
+  "subtitle": "Dengan 60 nota per hari dan 3 jenis barang per nota, 30 hari per bulan",
+  "unit": "",
+  "labels": ["1 bulan", "2 bulan", "3 bulan", "6 bulan", "12 bulan"],
+  "values": [5400, 10800, 16200, 32400, 64800],
+  "highlight": 4,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

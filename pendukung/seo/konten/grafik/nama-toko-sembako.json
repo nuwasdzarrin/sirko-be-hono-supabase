@@ -1,0 +1,11 @@
+{
+  "slug": "nama-toko-sembako",
+  "type": "bar",
+  "title": "Skor empat calon nama toko",
+  "subtitle": "Jumlah lima penilaian (ucap, tulis, beda, jelas, tahan lama), maksimal 25",
+  "unit": "",
+  "labels": ["Sembako Bu Ratmi", "Toko Pojok Randu", "Toko Berkah", "Zyqra Gr0cer"],
+  "values": [23, 21, 19, 12],
+  "highlight": 0,
+  "note": "Ilustrasi cara menilai, bukan hasil survei."
+}

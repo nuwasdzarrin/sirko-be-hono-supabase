@@ -1,0 +1,11 @@
+{
+  "slug": "sistem-titip-jual-di-warung",
+  "type": "bar",
+  "title": "Bagian warung per barang titipan dalam sehari",
+  "subtitle": "Jumlah laku × (harga jual − harga setor), contoh empat barang titipan",
+  "unit": "Rp",
+  "labels": ["Donat", "Gorengan", "Nasi bungkus", "Keripik"],
+  "values": [12000, 13500, 19500, 8000],
+  "highlight": 2,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

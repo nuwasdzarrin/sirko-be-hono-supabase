@@ -1,0 +1,11 @@
+{
+  "slug": "contoh-kartu-stok-barang",
+  "type": "hbar",
+  "title": "Ke mana perginya satu karung beras 50 kg?",
+  "subtitle": "Isi kartu stok beras curah contoh, dalam kilogram",
+  "unit": "",
+  "labels": ["Terjual ecer", "Dipakai dapur sendiri", "Susut dan tercecer", "Sisa di karung"],
+  "values": [45, 3, 1, 1],
+  "highlight": 1,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

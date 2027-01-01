@@ -1,0 +1,11 @@
+{
+  "slug": "izin-usaha-warung-sembako",
+  "type": "hbar",
+  "title": "Contoh modal warung untuk isian OSS: Rp21 juta",
+  "subtitle": "Hanya barang dan uang yang dipakai warung, tanpa tanah dan bangunan",
+  "unit": "Rp",
+  "labels": ["Stok barang", "Kulkas / freezer", "Rak dan etalase", "Kas untuk kulakan", "Timbangan & perlengkapan"],
+  "values": [12000000, 3500000, 3000000, 1500000, 1000000],
+  "highlight": 0,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

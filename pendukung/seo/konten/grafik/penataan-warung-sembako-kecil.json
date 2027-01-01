@@ -1,0 +1,11 @@
+{
+  "slug": "penataan-warung-sembako-kecil",
+  "type": "hbar",
+  "title": "Pembagian papan rak di warung 2×3 meter",
+  "subtitle": "Dalam meter papan, total 31 meter dari rak lima tingkat di tiga dinding",
+  "unit": "",
+  "labels": ["Sembako pokok", "Mi instan dan bumbu", "Sabun, sampo, deterjen", "Camilan", "Minuman dan kopi", "Popok, tisu, obat nyamuk"],
+  "values": [7, 6, 6, 5, 4, 3],
+  "highlight": 0,
+  "note": "Ilustrasi warung contoh, bukan data nyata."
+}

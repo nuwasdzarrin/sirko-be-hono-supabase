@@ -1,0 +1,11 @@
+{
+  "slug": "warung-bersaing-dengan-minimarket",
+  "type": "hbar",
+  "title": "Tempat belanja kebutuhan harian",
+  "subtitle": "Toko fisik yang dipakai responden untuk belanja harian, 2026",
+  "unit": "%",
+  "labels": ["Warung", "Alfamart", "Indomaret", "Kios pasar tradisional"],
+  "values": [53, 48, 47, 43],
+  "highlight": 0,
+  "note": "Sumber: survei Snapcart, 27 Feb–2 Mar 2026, lewat Databoks Katadata."
+}

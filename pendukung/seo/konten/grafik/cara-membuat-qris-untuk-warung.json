@@ -1,0 +1,11 @@
+{
+  "slug": "cara-membuat-qris-untuk-warung",
+  "type": "bar",
+  "title": "Jumlah pengguna QRIS di Indonesia",
+  "subtitle": "Dalam juta pengguna, dibulatkan",
+  "unit": "",
+  "labels": ["Des 2022", "Jun 2025", "Jun 2026"],
+  "values": [28.8, 57, 65.8],
+  "highlight": 2,
+  "note": "Sumber: Bank Indonesia dan Indonesiabaik.id (dicek Januari 2027)."
+}

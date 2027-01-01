@@ -1,0 +1,11 @@
+{
+  "slug": "pajak-warung-kecil",
+  "type": "bar",
+  "title": "PPh final setahun menurut omzet harian warung",
+  "subtitle": "Pemilik perorangan, buka 360 hari; 0,5% dari omzet di atas Rp500 juta",
+  "unit": "Rp",
+  "labels": ["Rp1 juta/hari", "Rp1,5 juta/hari", "Rp2 juta/hari", "Rp3 juta/hari", "Rp4 juta/hari"],
+  "values": [0, 200000, 1100000, 2900000, 4700000],
+  "highlight": 2,
+  "note": "Ilustrasi, dihitung dari PP 55/2022 jo. PP 20/2026 (dicek Januari 2027)."
+}
