@@ -1,8 +1,8 @@
 ---
 kind: post
 slug: cara-mengatur-keuangan-warung
-title: Cara Mengatur Keuangan Warung agar Modal Aman dan Gaji Pemilik Jelas
-meta_title: Cara Mengatur Keuangan Warung + Contoh Alokasi Omzet
+title: Cara Mengatur Keuangan Warung Kecil agar Modal Aman dan Gaji Pemilik Jelas
+meta_title: Cara Mengatur Keuangan Warung Kecil + Contoh Alokasi
 meta_description: "Cara mengatur keuangan warung: pisahkan uang pribadi, gaji diri sendiri, bagi omzet ke pos kulakan, biaya, dan dana darurat. Lengkap contoh alokasi harian."
 focus_keyword: cara mengatur keuangan warung
 excerpt: Panduan praktis mengatur keuangan warung dari laci sampai tabungan. Pisahkan uang pribadi, tetapkan gaji pemilik, bagi omzet ke pos-pos uang, atur kasbon, dan pilih alat yang cocok, lengkap dengan contoh angka.

@@ -97,6 +97,8 @@ Setelah satu sampai dua bulan, biasanya utang lama sudah banyak yang lunas dan s
 4. **Tidak menyimpan salinan.** Simpan foto atau file daftar utang awal sebagai pegangan.
 5. **Memilih aplikasi hanya karena gratis.** Pastikan juga ada cadangan data dan aplikasinya masih aktif dikembangkan.
 
+Dulu juga memakai Mitra Tokopedia untuk jualan pulsa? Baca panduan [pengganti Mitra Tokopedia](/pengganti-mitra-tokopedia). Bila ingin catatan yang bisa dibuka dari HP dan laptop, lihat [aplikasi kasir online](/aplikasi-kasir-online).
+
 ## Tanya jawab
 
 ### Kapan BukuKas berhenti beroperasi?

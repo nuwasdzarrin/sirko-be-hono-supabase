@@ -201,6 +201,8 @@ Semua langkah di atas bisa dijalankan dengan buku. Aplikasi kasir membuatnya leb
 
 Untuk membaca laporan harian dan mencocokkan uang laci, lihat juga [contoh laporan penjualan harian](/blog/contoh-laporan-penjualan-harian) dan [pembukuan warung sembako](/blog/pembukuan-warung-sembako). Fitur lengkap ada di halaman [aplikasi kasir warung](/aplikasi-kasir-warung), atau Anda bisa [coba Sirko gratis di browser](/app/daftar).
 
+Bila Anda sering tidak berada di toko, [aplikasi kasir online](/aplikasi-kasir-online) membuat penjualan hari itu bisa dilihat dari HP Anda.
+
 ## Tanya jawab
 
 ### Apa langkah pertama mencegah kecurangan karyawan di warung?

@@ -223,6 +223,8 @@ Di aplikasi kasir, laporan penjualan harian tersusun sendiri dari setiap nota ya
 
 Pulsa, paket data, dan token listrik dijual dari layar kasir yang sama, dan tercatat di Riwayat PPOB. Grafik omzet harian ada di Beranda. Laporan di layar gratis di Paket Warung. Ekspor ke Excel dan PDF termasuk paket Juragan (Rp49.000/bulan). Lihat fitur lainnya di halaman [aplikasi kasir warung](/aplikasi-kasir-warung), atau [coba Sirko gratis di browser](/app/daftar).
 
+Ingin memeriksa laporan hari ini tanpa datang ke toko? Lihat cara kerja [aplikasi kasir online](/aplikasi-kasir-online).
+
 ## Tanya jawab
 
 ### Apa isi laporan penjualan harian yang paling sederhana?

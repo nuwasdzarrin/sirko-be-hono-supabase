@@ -154,7 +154,7 @@ header .btn{padding:10px 16px;font-size:15px}
 .crumbs a:hover{color:var(--ink);text-decoration:underline}
 
 footer.site{border-top:1px solid var(--line);padding:48px 0 56px;color:var(--mut);font-size:15px;margin-top:40px}
-footer.site .cols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1fr;gap:28px}
+footer.site .cols{display:grid;grid-template-columns:1.3fr 1.2fr 1.2fr 1fr 1fr;gap:28px}
 footer.site h3{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink);margin-bottom:12px}
 footer.site ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 footer.site a{text-decoration:none}
@@ -283,25 +283,33 @@ export function footer(): string {
     </div>
     <nav aria-label="Produk"><h3>Produk</h3><ul>
       <li><a href="/aplikasi-kasir-warung">Aplikasi kasir warung</a></li>
-      <li><a href="/aplikasi-kasir-koperasi">Kasir koperasi</a></li>
+      <li><a href="/aplikasi-kasir-gratis">Aplikasi kasir gratis</a></li>
+      <li><a href="/aplikasi-kasir-online">Kasir online</a></li>
       <li><a href="/aplikasi-kasir-offline">Kasir offline</a></li>
+      <li><a href="/aplikasi-kasir-laptop">Kasir untuk PC &amp; laptop</a></li>
+      <li><a href="/aplikasi-kasir-iphone">Kasir untuk iPhone</a></li>
+      <li><a href="/#harga">Harga</a></li>
+    </ul></nav>
+    <nav aria-label="Kebutuhan toko"><h3>Kebutuhan toko</h3><ul>
+      <li><a href="/aplikasi-kasir-grosir">Kasir grosir &amp; eceran</a></li>
+      <li><a href="/aplikasi-kasir-koperasi">Kasir koperasi</a></li>
       <li><a href="/aplikasi-kasbon">Catatan kasbon</a></li>
       <li><a href="/jualan-pulsa-token-listrik">Pulsa &amp; token listrik</a></li>
-      <li><a href="/#harga">Harga</a></li>
+      <li><a href="/pengganti-mitra-tokopedia">Pengganti Mitra Tokopedia</a></li>
     </ul></nav>
     <nav aria-label="Belajar"><h3>Belajar</h3><ul>
       <li><a href="/tutorial-penggunaan">Tutorial penggunaan</a></li>
       <li><a href="/blog">Blog</a></li>
+      <li><a href="/alat/template-stok-barang-excel">Template stok Excel</a></li>
+      <li><a href="/alat/template-buku-hutang">Template buku hutang</a></li>
+      <li><a href="/alat/kalkulator-laba-warung">Kalkulator laba</a></li>
       <li><a href="/#faq">Tanya jawab</a></li>
-      <li><a href="/feed.xml">RSS</a></li>
     </ul></nav>
     <nav aria-label="Perusahaan"><h3>Perusahaan</h3><ul>
       <li><a href="/tentang">Tentang Sirko</a></li>
       <li><a href="/kontak">Kontak</a></li>
       ${env.SITE_WHATSAPP ? `<li><a href="${escAttr(waHref('Halo Admin Sirko, saya mau tanya tentang aplikasi kasir Sirko: ')!)}" target="_blank" rel="noopener">WhatsApp ${escHtml(waDisplay())}</a></li>` : ''}
       <li><a href="/hapus-akun">Hapus akun</a></li>
-    </ul></nav>
-    <nav aria-label="Legal"><h3>Legal</h3><ul>
       <li><a href="/kebijakan-privasi">Kebijakan privasi</a></li>
       <li><a href="/syarat-ketentuan">Syarat &amp; ketentuan</a></li>
     </ul></nav>

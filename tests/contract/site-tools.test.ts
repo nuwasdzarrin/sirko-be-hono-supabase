@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { app } from '../../src/app.js';
-import { TOOLS } from '../../src/site/tools.js';
+import { STOK_XLSX, TOOLS } from '../../src/site/tools.js';
 import { tagSignupLinks, signupUrl } from '../../src/site/layout.js';
 import { sql } from '../../src/db/client.js';
 
@@ -29,12 +29,12 @@ describe('Alat gratis /alat/* (terjadwal)', () => {
 
   it('setelah tayang: 200, skrip same-origin, schema FAQ & WebApplication, ajakan ber-penanda, masuk sitemap', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.parse('2026-12-09T00:00:00Z'));
+    vi.setSystemTime(Date.parse('2027-01-02T00:00:00Z'));
     for (const t of TOOLS) {
       const r = await app.request(t.path);
       expect(r.status, t.path).toBe(200);
       const html = await r.text();
-      expect(html).toMatch(/<script src="\/js\/[a-z-]+\.js" defer><\/script>/);
+      if (t.path !== '/alat/template-stok-barang-excel') expect(html).toMatch(/<script src="\/js\/[a-z-]+\.js" defer><\/script>/);
       expect(html).toContain('"FAQPage"');
       expect(html).toContain('"WebApplication"');
       expect(html).toMatch(/href="\/app\/daftar\?dari=alat-[a-z-]+"/);
@@ -43,6 +43,9 @@ describe('Alat gratis /alat/* (terjadwal)', () => {
     for (const js of ['/js/kalkulator-laba.js', '/js/template-buku-hutang.js']) {
       expect((await app.request(js)).status, js).toBe(200);
     }
+    const xlsx = await app.request(STOK_XLSX);
+    expect(xlsx.status).toBe(200);
+    expect(xlsx.headers.get('content-type')).toContain('spreadsheetml');
     if (await dbReady()) {
       const xml = await (await app.request('/sitemap.xml')).text();
       for (const t of TOOLS) expect(xml).toContain(`https://sirkopos.com${t.path}`);

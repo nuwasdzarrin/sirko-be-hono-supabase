@@ -1,9 +1,9 @@
 ---
 kind: post
 slug: untung-jualan-token-listrik-di-warung
-title: Untung Jualan Token Listrik di Warung, Cara Kerja dan Hitungannya
-meta_title: Untung Jualan Token Listrik di Warung, Ini Hitungannya
-meta_description: Berapa untung jualan token listrik di warung? Simak cara kerja, contoh hitungan Rp2.000 per transaksi, risiko salah nomor meter, dan cara mulai.
+title: Untung Jualan Token Listrik dan Contoh Harga Token di Warung
+meta_title: Untung Jualan Token Listrik & Harga Token di Warung
+meta_description: "Untung jualan token listrik sekitar Rp2.000 per transaksi. Lihat contoh harga token listrik di warung 20rb sampai 200rb, kWh, dan hitungan sebulan."
 focus_keyword: untung jualan token listrik
 excerpt: Penjelasan cara kerja jualan token listrik, contoh hitungan untung Rp2.000 per transaksi, tips, risiko salah nomor meter, dan cara memulainya di warung.
 category: Pulsa & PPOB
@@ -12,7 +12,7 @@ cover: https://media.sirkopos.com/prod/site/blog/untung-jualan-token-listrik-di-
 cover_alt: Penjaga warung menyerahkan struk token listrik kepada pembeli
 published_at: 2026-11-11T11:00:00+07:00
 ---
-Untung jualan token listrik memang tidak besar per transaksi, tetapi bisa menjadi penghasilan tambahan yang stabil bagi warung. Hampir setiap rumah dengan meteran prabayar membeli token secara rutin, dan banyak orang lebih suka membelinya di warung terdekat sambil belanja kebutuhan lain. Artikel ini membahas cara kerjanya, contoh hitungan untung, risiko yang perlu diwaspadai, dan cara memulainya.
+Untung jualan token listrik umumnya kecil per transaksi, sekitar Rp2.000, tetapi pembelinya datang rutin. Token Rp50.000, misalnya, bisa dijual sekitar Rp52.500. Artikel ini membahas contoh harga token listrik di warung, cara kerjanya, hitungan untung sebulan, risiko yang perlu diwaspadai, dan cara memulainya.
 
 ## Bagaimana cara kerja jualan token listrik?
 
@@ -35,6 +35,21 @@ Selain untung langsung, ada manfaat tidak langsung:
 - **Pembeli lebih sering mampir.** Orang yang datang beli token sering sekalian membeli barang lain.
 - **Tidak butuh rak atau stok fisik.** Tidak ada barang yang kedaluwarsa atau rusak.
 - **Melengkapi layanan warung**, sehingga pelanggan tidak perlu pergi ke tempat lain.
+
+## Harga token listrik di warung: contoh 20rb sampai 200rb
+
+Harga token listrik di warung adalah nominal token ditambah biaya layanan penjual. Tidak ada harga resmi yang sama untuk semua warung. Contoh (*ilustrasi*) dengan harga modal nominal + Rp200, untung Rp2.000, dan pembulatan ke atas kelipatan Rp500:
+
+| Nominal token | Contoh harga di warung | Perkiraan kWh (1.300 VA) |
+|---|---|---|
+| Rp20.000 | Rp22.500 | 13,4 kWh |
+| Rp50.000 | Rp52.500 | 33,6 kWh |
+| Rp100.000 | Rp102.500 | 67,2 kWh |
+| Rp200.000 | Rp202.500 | 134,4 kWh |
+
+Perkiraan kWh memakai tarif Rp1.444,70 per kWh untuk pelanggan 1.300 VA nonsubsidi dan pajak daerah 3%, seperti dirangkum [Fastpay](https://www.fastpay.co.id/blog/harga-token-listrik-terbaru.html) untuk Oktober–Desember 2026 (dicek Januari 2027). Golongan daya dan pajak tiap daerah berbeda, jadi kWh yang masuk ke meteran pembeli bisa lain.
+
+Sebagai pembanding, [Kiosbank](https://kiosbank.id/biaya-admin-pln/) menulis biaya admin bawaan Rp3.250 per token. Dari jumlah itu, bagian penjualnya Rp2.100.
 
 ## Contoh hitungan untung Rp2.000 per transaksi
 
@@ -117,6 +132,10 @@ Bila Anda sudah memakai aplikasi kasir, pertimbangkan yang bisa menjual token da
 Baca juga: [cara menghitung laba toko kelontong](/blog/cara-menghitung-laba-toko-kelontong).
 
 ## Tanya jawab
+
+### Berapa harga token listrik 50 ribu di warung?
+
+Umumnya nominal token ditambah biaya layanan. Dengan untung Rp2.000 dan pembulatan, token Rp50.000 dijual sekitar Rp52.500. Tiap warung boleh memasang harga berbeda.
 
 ### Berapa untung jualan token listrik per transaksi?
 

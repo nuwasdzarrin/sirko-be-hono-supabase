@@ -134,6 +134,8 @@ Dua hal yang perlu diingat. Hasil hitung selama draft disimpan di perangkat yang
 
 Karena stok di Sirko berkurang otomatis saat barang terjual dan bertambah saat stok masuk dicatat, selisih opname biasanya lebih mudah ditelusuri. Fitur stok ini termasuk dalam Paket Warung yang gratis untuk satu toko. Lihat fitur lainnya di halaman [aplikasi kasir warung](/aplikasi-kasir-warung), atau [coba langsung di browser](/app/daftar).
 
+Belum punya daftar stok untuk dicocokkan? Mulai dari [template stok barang Excel](/alat/template-stok-barang-excel) yang sudah berisi rumus stok akhir dan nilai stok.
+
 ## Tanya jawab
 
 ### Berapa kali stok opname toko kelontong sebaiknya dilakukan?

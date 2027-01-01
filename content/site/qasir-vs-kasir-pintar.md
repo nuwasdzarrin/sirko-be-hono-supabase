@@ -110,6 +110,8 @@ Kekurangannya juga perlu Anda tahu. Aplikasi Android Sirko masih menuju Google P
 4. **Tidak memastikan perangkat.** Aplikasi yang hanya ada di Android tidak bisa dipakai di iPhone.
 5. **Tidak bertanya soal data.** Tanyakan apakah data bisa diekspor bila suatu saat ingin pindah.
 
+Bila pertimbangan utama Anda adalah perangkat, kami membahasnya terpisah: [aplikasi kasir untuk iPhone](/aplikasi-kasir-iphone) dan [aplikasi kasir untuk PC dan laptop](/aplikasi-kasir-laptop).
+
 ## Tanya jawab
 
 ### Apakah Qasir masih gratis?
