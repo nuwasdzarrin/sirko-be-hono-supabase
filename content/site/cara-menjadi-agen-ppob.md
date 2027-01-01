@@ -168,6 +168,8 @@ Produk PPOB di Sirko memang belum selengkap aplikasi agen khusus. Jika Anda perl
 - Memberi kasbon PPOB tanpa batas dan tanpa catatan.
 - Memasang harga jauh di bawah warung lain.
 
+Dulu berjualan pulsa lewat Mitra Tokopedia? Lihat langkah pindahnya di [pengganti Mitra Tokopedia](/pengganti-mitra-tokopedia).
+
 ## Tanya jawab
 
 ### Apakah menjadi agen PPOB harus bayar biaya pendaftaran?

@@ -138,6 +138,8 @@ Di Sirko, laporan **produk terlaris** bisa dilihat untuk rentang tanggal yang An
 
 Fitur lengkapnya ada di halaman [aplikasi kasir warung](/aplikasi-kasir-warung). [Coba Sirko gratis di browser](/app/daftar), tanpa download.
 
+Agar barang laris tidak sampai kosong, catat stok minimumnya di [template stok barang Excel](/alat/template-stok-barang-excel).
+
 ## Tanya jawab
 
 ### Apa barang yang paling laku di warung sembako?

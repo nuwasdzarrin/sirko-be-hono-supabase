@@ -35,11 +35,12 @@ const TOOL_CSS = `
 .res b{display:block;font-size:22px;margin-top:2px}
 .res .pos{color:var(--green-tx)}.res .neg{color:#B3261E}
 .explain{margin-top:14px;color:var(--mut);font-size:15px}
+.tool .btn-primary{color:#fff;text-decoration:none}
 .howto{padding-left:20px}.howto li{margin:6px 0}
 .tool table{width:100%;border-collapse:collapse;font-size:15px}.tool th,.tool td{border-bottom:1px solid var(--line);padding:8px;text-align:left}
 `;
 
-function shell(o: { path: string; title: string; metaTitle: string; description: string; crumb: string; body: string; faq: Array<[string, string]>; script: string; extraCss?: string; extraHead?: string }) {
+function shell(o: { path: string; title: string; metaTitle: string; description: string; crumb: string; body: string; faq: Array<[string, string]>; script?: string; extraCss?: string; extraHead?: string }) {
   const crumbs: Crumb[] = [{ name: 'Beranda', path: '/' }, { name: o.crumb, path: o.path }];
   const faqHtml = o.faq.map(([q, a]) => `<h3>${q}</h3><p>${a}</p>`).join('');
   const body = `<main id="isi"><div class="wrap"><article class="tool prose">
@@ -47,8 +48,8 @@ function shell(o: { path: string; title: string; metaTitle: string; description:
   ${o.body}
   <h2 id="tanya-jawab">Tanya jawab</h2>
   ${faqHtml}
-</article></div></main>
-<script src="${o.script}" defer></script>`;
+</article></div></main>${o.script ? `
+<script src="${o.script}" defer></script>` : ''}`;
   return renderPage({
     title: o.metaTitle,
     description: o.description,
@@ -231,9 +232,99 @@ function templateHutang(): string {
   });
 }
 
+// ── Template stok barang Excel ───────────────────────────────────────────────
+
+export const STOK_XLSX = '/unduh/template-stok-barang-sirko.xlsx';
+
+function templateStok(): string {
+  const path = '/alat/template-stok-barang-excel';
+  const dl = `<a class="btn btn-primary" href="${STOK_XLSX}" download>Unduh Template Excel (.xlsx)</a>`;
+  return shell({
+    path,
+    title: 'Template Stok Barang Excel',
+    metaTitle: 'Template Stok Barang Excel Gratis, Rumus Otomatis | Sirko',
+    description: 'Unduh template stok barang Excel gratis: format barang masuk dan keluar, stok akhir otomatis, tanda perlu kulakan, dan nilai stok. Tanpa daftar, tanpa makro.',
+    crumb: 'Template stok barang Excel',
+    extraCss: '.tw{overflow-x:auto}.tw table{min-width:620px}.tw td.n,.tw th.n{text-align:right}.st{border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap;color:#14213D}.st.ok{background:#CFE9DD}.st.low{background:#FFE0A8}.st.out{background:#F6C9C4}',
+    body: `<h1>Template Stok Barang Excel untuk Warung dan Toko</h1>
+<p class="lead">Format stok barang Excel dengan catatan <b>barang masuk dan keluar</b>. Stok akhir, tanda perlu kulakan, dan nilai stok dihitung otomatis. Gratis, tanpa daftar, dan tanpa makro.</p>
+<p>${dl}</p>
+<p><small>Cukup untuk 500 jenis barang dan 2.000 baris masuk-keluar. Dibuat di Microsoft Excel, format .xlsx.</small></p>
+
+<h2 id="contoh">Contoh hasil di lembar Barang</h2>
+<div class="tw"><table>
+  <thead><tr><th>Nama barang</th><th class="n">Stok awal</th><th class="n">Masuk</th><th class="n">Keluar</th><th class="n">Stok sekarang</th><th class="n">Stok minimum</th><th>Status</th></tr></thead>
+  <tbody>
+    <tr><td>Beras 5 kg</td><td class="n">12</td><td class="n">0</td><td class="n">2</td><td class="n">10</td><td class="n">3</td><td><span class="st ok">Aman</span></td></tr>
+    <tr><td>Minyak goreng 1 liter</td><td class="n">24</td><td class="n">12</td><td class="n">0</td><td class="n">36</td><td class="n">12</td><td><span class="st ok">Aman</span></td></tr>
+    <tr><td>Mi instan goreng</td><td class="n">80</td><td class="n">0</td><td class="n">45</td><td class="n">35</td><td class="n">40</td><td><span class="st low">Perlu kulakan</span></td></tr>
+    <tr><td>Gula pasir 1 kg</td><td class="n">10</td><td class="n">0</td><td class="n">10</td><td class="n">0</td><td class="n">8</td><td><span class="st out">Habis</span></td></tr>
+  </tbody>
+</table></div>
+<p><small>Data contoh, sama dengan isi berkas yang Anda unduh.</small></p>
+
+<h2 id="isi">Isi template</h2>
+<table>
+  <thead><tr><th>Lembar</th><th>Yang Anda isi</th><th>Yang dihitung otomatis</th></tr></thead>
+  <tbody>
+    <tr><td><b>Barang</b></td><td>Nama, kategori, satuan, barcode, harga modal, harga jual, stok awal, stok minimum</td><td>Total masuk, total keluar, stok sekarang, status, nilai stok</td></tr>
+    <tr><td><b>Masuk-Keluar</b></td><td>Tanggal, nama barang (pilih dari daftar), jumlah masuk atau keluar, keterangan</td><td>Dipakai untuk menghitung lembar Barang</td></tr>
+    <tr><td><b>Ringkasan</b></td><td>Tidak ada</td><td>Jumlah jenis barang, nilai stok, barang perlu kulakan, barang habis</td></tr>
+    <tr><td><b>Petunjuk</b></td><td>Tidak ada</td><td>Langkah pemakaian singkat</td></tr>
+  </tbody>
+</table>
+
+<h2 id="cara">Cara memakai template stok barang</h2>
+<ol class="howto">
+  <li>Unduh berkasnya, lalu hapus data contoh di lembar Barang dan Masuk-Keluar. Kolom hijau muda berisi rumus, jangan dihapus.</li>
+  <li>Hitung barang di rak, lalu isi <b>stok awal</b>. Panduannya ada di <a href="/blog/cara-stok-opname-toko-kelontong">cara stok opname toko kelontong</a>.</li>
+  <li>Isi <b>stok minimum</b>, yaitu jumlah saat Anda harus mulai kulakan lagi.</li>
+  <li>Setiap ada barang datang, terjual, rusak, atau dipakai sendiri, tulis satu baris di lembar Masuk-Keluar.</li>
+  <li>Lihat kolom Status sebelum kulakan. Saring yang bertanda <b>Perlu kulakan</b> dan <b>Habis</b>.</li>
+</ol>
+
+<h2 id="rumus">Rumus Excel yang dipakai</h2>
+<table>
+  <thead><tr><th>Kolom</th><th>Rumus (baris 2)</th></tr></thead>
+  <tbody>
+    <tr><td>Total masuk</td><td><code>=SUMIF('Masuk-Keluar'!B:B;A2;'Masuk-Keluar'!C:C)</code></td></tr>
+    <tr><td>Total keluar</td><td><code>=SUMIF('Masuk-Keluar'!B:B;A2;'Masuk-Keluar'!D:D)</code></td></tr>
+    <tr><td>Stok sekarang</td><td><code>=G2+I2-J2</code></td></tr>
+    <tr><td>Status</td><td><code>=IF(K2&lt;=0;"Habis";IF(K2&lt;=H2;"Perlu kulakan";"Aman"))</code></td></tr>
+    <tr><td>Nilai stok</td><td><code>=K2*E2</code></td></tr>
+  </tbody>
+</table>
+<p>Rumus di atas disederhanakan. Bila Excel Anda berbahasa Inggris, ganti titik koma dengan koma.</p>
+
+<h2 id="kapan">Kapan Excel cukup, kapan perlu aplikasi</h2>
+<table>
+  <thead><tr><th></th><th>Template Excel</th><th>Aplikasi kasir Sirko</th></tr></thead>
+  <tbody>
+    <tr><td>Stok berkurang saat barang terjual</td><td>Ditulis sendiri</td><td>Otomatis dari kasir</td></tr>
+    <tr><td>Scan barcode</td><td>Tidak</td><td>Ya, pakai kamera HP atau scanner</td></tr>
+    <tr><td>Dipakai kasir dan pemilik bersamaan</td><td>Perlu berbagi berkas</td><td>Ya, dengan akun yang sama</td></tr>
+    <tr><td>Cocok untuk</td><td>Barang sedikit, atau stok gudang yang jarang bergerak</td><td>Toko dengan banyak transaksi per hari</td></tr>
+  </tbody>
+</table>
+<p>Template ini bisa langsung dipindahkan ke Sirko. Di menu <b>Produk</b>, pilih <b>Impor</b> (di HP: ⋮ lalu <b>Impor dari Excel</b>), unggah berkasnya, lalu pilih lembar Barang. Nama, harga, stok, dan barcode ikut masuk tanpa diketik ulang. Baca juga <a href="/blog/cara-mencatat-stok-barang">cara mencatat stok barang</a>.</p>
+
+<aside class="cta-box" aria-label="Coba Sirko">
+  <div><b>Capek menulis barang keluar satu per satu?</b><p>Di Sirko, stok berkurang sendiri setiap kali kasir menjual. Gratis untuk satu toko, di HP maupun <a href="/aplikasi-kasir-laptop">laptop</a>.</p></div>
+  <a class="btn" href="${signupUrl('alat-template-stok')}">Coba Gratis</a>
+</aside>`,
+    faq: [
+      ['Apakah template stok barang Excel ini gratis?', 'Ya. Anda bisa mengunduh, mengubah, dan membagikannya tanpa mendaftar.'],
+      ['Bagaimana cara menghitung stok akhir di Excel?', 'Stok akhir = stok awal + barang masuk − barang keluar. Di template ini jumlah masuk dan keluar diambil dari lembar Masuk-Keluar dengan rumus SUMIF.'],
+      ['Kenapa stok barang tidak berubah setelah saya mencatat barang keluar?', 'Biasanya nama barang di lembar Masuk-Keluar tidak sama persis dengan nama di lembar Barang. Pilih nama dari daftar yang muncul di sel, jangan diketik berbeda.'],
+      ['Apakah data dari template ini bisa dipindah ke aplikasi kasir?', 'Bisa. Sirko mengenali judul kolom di lembar Barang. Unggah berkasnya lewat impor barang di menu Produk. Barang yang namanya sudah ada di toko akan dilewati.'],
+    ],
+  });
+}
+
 export const TOOLS: Tool[] = [
   { path: '/alat/template-buku-hutang', title: 'Template Buku Hutang Warung', releaseAt: WIB('2026-12-02'), render: templateHutang },
   { path: '/alat/kalkulator-laba-warung', title: 'Kalkulator Laba Warung', releaseAt: WIB('2026-12-08'), render: kalkulator },
+  { path: '/alat/template-stok-barang-excel', title: 'Template Stok Barang Excel', releaseAt: WIB('2027-01-01'), render: templateStok },
 ];
 
 export const liveTools = (now = nowMs()) => TOOLS.filter((t) => t.releaseAt <= now);

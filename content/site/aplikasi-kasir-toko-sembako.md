@@ -115,6 +115,8 @@ Skor ini hanya untuk profil toko sembako kecil. Bila kriteria Anda berbeda, urut
 5. **Tidak menghitung biaya setahun.** Harga per bulan yang kecil tetap terasa bila dikali 12 dan per perangkat.
 6. **Tidak rutin stok opname.** Aplikasi apa pun hanya seakurat stok yang dicocokkan. Lihat [cara stok opname toko kelontong](/blog/cara-stok-opname-toko-kelontong). Bila baru merintis, baca juga [modal buka warung sembako](/blog/modal-buka-warung-sembako).
 
+Masih membandingkan jenisnya? Lihat [aplikasi kasir online](/aplikasi-kasir-online) yang dibuka lewat browser, atau [kasir untuk PC dan laptop](/aplikasi-kasir-laptop) bila toko Anda punya meja kasir sendiri.
+
 ## Tanya jawab
 
 ### Apa aplikasi kasir toko sembako yang gratis?

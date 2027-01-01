@@ -111,6 +111,8 @@ Salah satu pilihannya adalah [aplikasi catatan hutang pelanggan](/aplikasi-kasbo
 
 Baca juga: [cara menghitung laba toko kelontong](/blog/cara-menghitung-laba-toko-kelontong).
 
+Untuk koperasi yang mencatat hutang belanja anggota, ada penjelasan tersendiri di halaman [aplikasi kasir koperasi](/aplikasi-kasir-koperasi).
+
 ## Tanya jawab
 
 ### Apa saja yang perlu dicatat saat pelanggan ngutang?

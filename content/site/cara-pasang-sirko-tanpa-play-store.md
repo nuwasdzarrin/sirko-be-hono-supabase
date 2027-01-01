@@ -161,6 +161,8 @@ Artinya yang terpasang adalah pintasan biasa. Hapus ikon itu, lalu ulangi langka
 
 Setelah Sirko terpasang rapi, Anda bisa langsung mulai mencatat penjualan. Untuk membaca hasilnya nanti, lihat panduan [cara menghitung laba toko kelontong](/blog/cara-menghitung-laba-toko-kelontong).
 
+Penjelasan per perangkat ada di halaman [aplikasi kasir iPhone](/aplikasi-kasir-iphone) dan [aplikasi kasir untuk laptop](/aplikasi-kasir-laptop). Panduan memakai tiap menunya ada di [tutorial penggunaan Sirko](/tutorial-penggunaan).
+
 ## Tanya jawab
 
 ### Apakah Sirko ada di Play Store?

@@ -181,6 +181,30 @@ export function renderStaticPage(p: SitePost, opts: { preview?: boolean } = {}):
   });
 }
 
+/** Pengantar tiap kategori: isi khas + tautan ke halaman solusi & alat (HTML tepercaya, bukan dari CMS). */
+const CATEGORY_INTRO: Record<string, { title: string; lead: string; links: string }> = {
+  'keuangan-toko': {
+    title: 'Keuangan Toko: Laba, Harga Jual, Modal, Pembukuan',
+    lead: 'Panduan menghitung laba, margin, dan harga jual, mencatat uang masuk dan keluar, sampai urusan pajak dan modal untuk warung dan toko kelontong.',
+    links: 'Alat bantu: <a href="/alat/kalkulator-laba-warung">kalkulator laba warung</a> dan <a href="/alat/template-buku-hutang">template buku hutang</a>.',
+  },
+  'panduan-warung': {
+    title: 'Panduan Warung: Stok, Kasbon, Kulakan, Pelanggan',
+    lead: 'Panduan menjalankan warung sembako sehari-hari: menata barang, mencatat stok dan kasbon, mencari supplier, dan membuat pembeli kembali.',
+    links: 'Mulai dari <a href="/alat/template-stok-barang-excel">template stok barang Excel</a> atau lihat <a href="/aplikasi-kasir-warung">aplikasi kasir warung</a>.',
+  },
+  'pulsa-ppob': {
+    title: 'Pulsa & PPOB: Jualan Pulsa dan Token Listrik',
+    lead: 'Cara kerja PPOB, harga jual dan untung pulsa serta token listrik, dan cara menangani transaksi yang gagal atau tertunda di warung.',
+    links: 'Ingin langsung menjual dari kasir? Lihat <a href="/jualan-pulsa-token-listrik">jualan pulsa dan token listrik di Sirko</a>.',
+  },
+  'tips-sirko': {
+    title: 'Tips Memilih dan Memakai Aplikasi Kasir',
+    lead: 'Perbandingan aplikasi kasir, pilihan alat kasir, dan cara memakai Sirko di HP maupun laptop.',
+    links: 'Lihat juga <a href="/aplikasi-kasir-gratis">aplikasi kasir gratis</a> dan <a href="/tutorial-penggunaan">tutorial penggunaan Sirko</a>.',
+  },
+};
+
 export function renderBlogIndex(d: {
   items: SitePost[];
   page: number;
@@ -191,8 +215,9 @@ export function renderBlogIndex(d: {
   const base = d.category ? `/blog/kategori/${d.category.slug}` : '/blog';
   const path = d.page > 1 ? `${base}?halaman=${d.page}` : base;
   const crumbs: Crumb[] = [{ name: 'Beranda', path: '/' }, { name: 'Blog', path: '/blog' }, ...(d.category ? [{ name: d.category.name, path: base }] : [])];
-  const h1 = d.category ? `Artikel ${d.category.name}` : 'Blog Sirko: tips mengelola warung & toko';
-  const lead = d.category
+  const intro = d.category ? CATEGORY_INTRO[d.category.slug] : undefined;
+  const h1 = intro ? intro.title : d.category ? `Artikel ${d.category.name}` : 'Blog Sirko: tips mengelola warung & toko';
+  const lead = intro ? intro.lead : d.category
     ? `Kumpulan artikel kategori ${d.category.name} untuk pemilik warung dan toko kelontong.`
     : 'Panduan praktis untuk pemilik warung dan toko kelontong: mencatat kasbon, menghitung laba, stok, sampai jualan pulsa & token listrik.';
   const chips = d.categories.length
@@ -208,13 +233,13 @@ export function renderBlogIndex(d: {
       : '';
   const body = `<main id="isi"><div class="wrap" style="padding-bottom:40px">
   ${breadcrumbsHtml(crumbs)}
-  <header style="margin:20px 0 0;max-width:760px"><span class="eyebrow">Blog</span><h1 style="font-size:clamp(32px,5vw,46px);font-weight:800;margin:10px 0 12px">${escHtml(h1)}</h1><p class="lead" style="margin:0">${escHtml(lead)}</p></header>
+  <header style="margin:20px 0 0;max-width:760px"><span class="eyebrow">Blog</span><h1 style="font-size:clamp(32px,5vw,46px);font-weight:800;margin:10px 0 12px">${escHtml(h1)}</h1><p class="lead" style="margin:0">${escHtml(lead)}</p>${intro && d.page === 1 ? `<p style="margin:10px 0 0">${intro.links}</p>` : ''}</header>
   ${chips}
   ${d.items.length ? postCards(d.items) : '<p class="lead">Belum ada artikel. Nantikan tulisan pertama kami.</p>'}
   ${pager}
 </div></main>`;
   return renderPage({
-    title: d.category ? `Artikel ${d.category.name} | Blog Sirko` : 'Blog Sirko — Tips Mengelola Warung & Toko Kelontong',
+    title: intro ? `${intro.title}${intro.title.length <= 52 ? ' | Sirko' : ''}` : d.category ? `Artikel ${d.category.name} | Blog Sirko` : 'Blog Sirko — Tips Mengelola Warung & Toko Kelontong',
     description: lead.slice(0, 160),
     path,
     body,

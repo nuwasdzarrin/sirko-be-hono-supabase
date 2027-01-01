@@ -93,7 +93,7 @@ siteRoutes.get('/img/blog/:file{[a-z0-9-]+\\.(?:webp|jpg)}', async (c, next) => 
 siteRoutes.get('/favicon.ico', longCache, serveStatic({ path: `${ROOT}/favicon.ico` }));
 // Skrip alat gratis (/alat/*) — same-origin, lolos CSP script-src 'self'.
 siteRoutes.use('/js/*', longCache, serveStatic({ root: ROOT }));
-// Berkas unduhan (brosur PDF). noindex: yang dicari orang adalah halaman HTML-nya.
+// Berkas unduhan (brosur PDF, template Excel). noindex: yang dicari orang adalah halaman HTML-nya.
 siteRoutes.use(
   '/unduh/*',
   async (c, next) => {
@@ -101,6 +101,8 @@ siteRoutes.use(
     if (c.res.status !== 200) return;
     c.header('Cache-Control', 'public, max-age=3600');
     c.header('X-Robots-Tag', 'noindex');
+    // serveStatic tidak mengenal .xlsx (jadi octet-stream); sebagian HP butuh tipe ini untuk membukanya.
+    if (c.req.path.endsWith('.xlsx')) c.header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   },
   serveStatic({ root: ROOT }),
 );

@@ -227,7 +227,7 @@ export function renderLanding(latestPosts: SitePost[], waitlist: FormState = {})
       <div><b>2. Daftar &amp; buat toko</b><p>Isi nama, email, nomor WA, dan password, lalu beri nama toko Anda.</p></div>
       <div><b>3. Masukkan barang &amp; jualan</b><p>Scan barcode pakai kamera HP atau webcam: 2.000+ produk umum langsung terisi dari Katalog Umum, tinggal isi harga. Simpan Sirko ke layar utama agar terbuka seperti aplikasi.</p></div>
     </div>
-    <ul class="where"><li>HP Android</li><li>iPhone</li><li>Laptop &amp; komputer</li><li>Tablet</li></ul>
+    <ul class="where"><li>HP Android</li><li><a href="/aplikasi-kasir-iphone">iPhone</a></li><li><a href="/aplikasi-kasir-laptop">Laptop &amp; komputer</a></li><li>Tablet</li></ul>
     <div class="cta"><a class="btn btn-primary" href="${signupUrl('beranda-mulai')}">Mulai Gratis Sekarang</a><a class="btn btn-ghost" href="/tutorial-penggunaan">Lihat Tutorial Penggunaan</a></div>
   </div>
 </section>
@@ -236,7 +236,7 @@ export function renderLanding(latestPosts: SitePost[], waitlist: FormState = {})
   <div class="wrap center">
     <span class="eyebrow">Fitur</span>
     <h2>Semua yang dibutuhkan toko, di satu aplikasi</h2>
-    <p class="lead">Dibuat khusus untuk usaha ritel Indonesia: <a href="/aplikasi-kasir-warung">warung, kelontong, toko sembako</a>, grosir, sampai minimarket.</p>
+    <p class="lead">Dibuat khusus untuk usaha ritel Indonesia: <a href="/aplikasi-kasir-warung">warung, kelontong, toko sembako</a>, <a href="/aplikasi-kasir-grosir">toko grosir</a>, minimarket, sampai <a href="/aplikasi-kasir-koperasi">koperasi</a>.</p>
     <div class="feat-grid" style="text-align:left">
       <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></div><h3>Kasir cepat</h3><p>Cari barang atau scan barcode pakai kamera HP atau webcam laptop, hitung kembalian otomatis, cetak struk, dan simpan nota sekali tekan.</p></div>
       <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></div><h3>Stok otomatis</h3><p>Stok berkurang tiap penjualan dan bertambah saat barang masuk. Scan barang baru dan datanya terisi dari Katalog Umum. Lengkap dengan varian, harga grosir, dan stok opname.</p></div>

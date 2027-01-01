@@ -89,6 +89,8 @@ Untuk pulsa dan token listrik, Sirko juga membiarkan Anda menentukan untung send
 
 Baca juga: [cara menghitung laba toko kelontong](/blog/cara-menghitung-laba-toko-kelontong) dan [modal buka warung sembako](/blog/modal-buka-warung-sembako).
 
+Melayani pembelian partai juga? Lihat cara memasang harga bertingkat di [aplikasi kasir grosir dan eceran](/aplikasi-kasir-grosir).
+
 ## Tanya jawab
 
 ### Berapa persen untung yang wajar untuk barang warung?

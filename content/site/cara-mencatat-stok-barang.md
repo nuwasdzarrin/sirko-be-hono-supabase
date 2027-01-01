@@ -183,6 +183,8 @@ Satu hal yang perlu diketahui: satuan di Sirko hanya label per produk, tidak ada
 
 Fitur stok ini termasuk Paket Warung yang gratis untuk satu toko. Lihat fitur lainnya di halaman [aplikasi kasir warung](/aplikasi-kasir-warung).
 
+Lebih nyaman memakai Excel? Unduh [template stok barang Excel](/alat/template-stok-barang-excel) gratis. Stok akhir dan tanda perlu kulakan dihitung otomatis, dan isinya bisa dipindah ke Sirko kapan saja.
+
 ## Tanya jawab
 
 ### Apa rumus menghitung sisa stok barang?
